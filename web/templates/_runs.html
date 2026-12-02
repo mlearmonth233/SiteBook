@@ -1,0 +1,25 @@
+{% if not runs %}
+<p class="empty">No site books yet.</p>
+{% else %}
+<table class="grid runs">
+  <thead><tr><th>Site</th><th>Started</th><th>Devices</th><th>Captured</th><th>Checks flagged</th><th>State</th><th></th>{% if manage %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for r in runs %}
+  {% set flagged = (r.issues or [])|selectattr(1)|rejectattr(0, 'equalto', 'Devices captured')|list %}
+  <tr>
+    <td><a href="{{ url_for('run_page', rid=r.id) }}">{{ r.site }}</a><div class="sub">{{ r.source }}</div></td>
+    <td>{{ r.started|replace('T', ' ') }}</td>
+    <td class="num">{{ r.devices or '' }}</td>
+    <td>{{ r.captured or '' }}</td>
+    <td class="num">{% if r.state == 'done' %}{{ flagged|length }}{% endif %}</td>
+    <td><span class="pill {{ r.state }}">{{ r.state }}</span></td>
+    <td>{% if r.state == 'done' %}<a href="{{ url_for('download', rid=r.id) }}">Excel</a>{% if r.visio %} &middot; <a href="{{ url_for('download_visio', rid=r.id) }}">Visio</a>{% endif %}{% endif %}</td>
+    {% if manage %}
+    <td><form method="post" action="{{ url_for('delete_run', rid=r.id) }}" class="inline confirm" data-confirm="Delete this run and its site book?">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="link danger" type="submit">Delete</button></form></td>
+    {% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}

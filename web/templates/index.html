@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block body %}
+<section class="hero">
+  <div>
+    <h1>Site books from your captures</h1>
+    <p>Point it at a folder of device captures (running configs and show commands) and get an Excel site book:
+       devices, ports, neighbours and links, VLANs, trunks, STP, addressing, MAC tables, PoE, and a CLI check.</p>
+  </div>
+  <a class="button primary big" href="{{ url_for('new_run') }}">New site book</a>
+</section>
+
+<h2>Recent</h2>
+{% include '_runs.html' %}
+{% if runs|length >= 12 %}<p><a href="{{ url_for('history') }}">All runs &rarr;</a></p>{% endif %}
+{% endblock %}

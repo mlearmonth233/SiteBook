@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Site Book{% endblock %}</title>
+<link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ VERSION }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ url_for('index') }}"><span class="mark">SB</span> Site Book</a>
+  <nav>
+    <a href="{{ url_for('new_run') }}" class="{{ 'on' if request.endpoint == 'new_run' }}">New site book</a>
+    <a href="{{ url_for('history') }}" class="{{ 'on' if request.endpoint == 'history' }}">History</a>
+    <a href="{{ url_for('settings') }}" class="{{ 'on' if request.endpoint == 'settings' }}">Settings</a>
+    <a href="{{ url_for('guide') }}" target="_blank" rel="noopener">Guide</a>
+  </nav>
+</header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+</main>
+<footer>Site Book {{ VERSION }} &middot; running on this computer only</footer>
+<script src="{{ url_for('static', filename='app.js') }}?v={{ VERSION }}"></script>
+</body>
+</html>

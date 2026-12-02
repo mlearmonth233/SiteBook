@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}{{ run.site }} - Site Book{% endblock %}
+{% block body %}
+<div class="runhead">
+  <div>
+    <h1>{{ run.site }}</h1>
+    <div class="sub">{{ run.source }} &middot; started {{ run.started|replace('T', ' ') }}{% if run.captured %} &middot; captured {{ run.captured }}{% endif %}</div>
+  </div>
+  {% if run.state == 'done' %}
+  <div class="actions">
+    <a class="button primary big" href="{{ url_for('download', rid=run.id) }}">Download site book</a>
+    {% if run.visio %}<a class="button big" href="{{ url_for('download_visio', rid=run.id) }}" title="{{ run.visio_info.devices }} devices, {{ run.visio_info.links }} links">Download Visio diagram</a>
+    {% else %}<span class="sub">No Visio diagram: this run is from before 1.2. Build it again to get one.</span>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if run.state in ('queued', 'running') %}
+<section class="card" id="progress" data-run="{{ run.id }}" data-status="{{ url_for('run_status', rid=run.id) }}">
+  <div class="proghead"><b class="pct">{{ (run.pct or 0)|int }}%</b><span class="eta">Working out the time left...</span></div>
+  <div class="bar"><div class="fill" data-pct="{{ run.pct or 0 }}"></div></div>
+  <div class="progfoot"><span class="step">{{ run.step }}</span><span class="elapsed"></span></div>
+</section>
+{% elif run.state == 'failed' %}
+<section class="card error">
+  <h2>It stopped</h2>
+  <p>{{ run.error }}</p>
+  <details><summary>Details</summary><pre>{{ run.trace }}</pre></details>
+</section>
+{% else %}
+<div class="stats">
+  <div><b>{{ run.devices }}</b><span>devices</span></div>
+  {% for name, n in run.sheets %}{% if name in ('Devices and Serials', 'Interface Info', 'Links', 'Networks', 'MAC Table') %}
+  <div><b>{{ '{:,}'.format(n) }}</b><span>{{ name|lower }}</span></div>{% endif %}{% endfor %}
+  <div><b>{{ run.seconds }} s</b><span>to build</span></div>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>Checks</h2>
+    <table class="grid">
+      {% for check, n, sheet in run.issues %}{% if check != 'Devices captured' %}
+      <tr class="{{ 'flag' if n }}"><td>{{ check }}</td><td class="num">{{ n }}</td>
+          <td><a href="#" class="sheetlink" data-sheet="{{ sheet }}">{{ sheet }}</a></td></tr>
+      {% endif %}{% endfor %}
+    </table>
+  </section>
+  <section class="card">
+    <h2>Platforms</h2>
+    <table class="grid">
+      {% for p, m, n in run.platforms %}<tr><td>{{ p }}</td><td>{{ m }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
+    </table>
+    {% if run.cli_problems %}
+    <h3>Capture problems</h3>
+    <ul class="tight">{% for h, cmds in run.cli_problems %}<li><b>{{ h }}</b>: {{ cmds }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if run.previous %}<h3>Change tracking</h3><p class="sub">{{ run.previous }}</p>{% endif %}
+    {% if run.notes %}
+    <h3>Files not read</h3>
+    <ul class="tight">{% for n in run.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card" id="preview" data-base="{{ url_for('run_sheet', rid=run.id, name='__N__') }}">
+  <div class="tabs">
+    {% for name, n in run.sheets %}<button type="button" class="tab" data-sheet="{{ name }}">{{ name }} <span>{{ n }}</span></button>{% endfor %}
+  </div>
+  <div class="tools"><input type="search" id="filter" placeholder="Filter rows (all columns)"><span id="shown" class="sub"></span></div>
+  <p class="sub" id="sheetnote"></p>
+  <div class="tablewrap"><table class="grid data" id="sheet"></table></div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Settings - Site Book{% endblock %}
+{% block body %}
+<h1>Settings</h1>
+<section class="card narrow">
+  <h2>Site book rules</h2>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Management VLAN <span class="hint">OT switches are expected to have their management SVI here (HW IP Validation)</span>
+      <input name="mgmt_vlan" value="{{ s.mgmt_vlan }}" inputmode="numeric"></label>
+    <label>Parking VLAN <span class="hint">unused ports parked here ("In 990" columns)</span>
+      <input name="parking_vlan" value="{{ s.parking_vlan }}" inputmode="numeric"></label>
+    <label>IT hostname pattern <span class="hint">regular expression; matching hosts are IT, the rest OT</span>
+      <input name="it_host_pattern" value="{{ s.it_host_pattern }}"></label>
+    <label>Counter Unused: minimum uptime in days <span class="hint">zero-counter ports only count once a switch has been up this long</span>
+      <input name="unused_min_days" value="{{ s.unused_min_days }}" inputmode="numeric"></label>
+    <label>End-of-life PIDs <span class="hint">one per line; devices with these PIDs go on EoL Devices</span>
+      <textarea name="eol_pids" rows="6">{{ s.eol_pids|join('\n') }}</textarea></label>
+    <label>DNS sheet: lookups / pings at a time <span class="hint">1-256</span>
+      <input name="ping_workers" value="{{ s.ping_workers }}" inputmode="numeric"></label>
+    <label>DNS sheet: wait per ping, ms <span class="hint">200-5000</span>
+      <input name="ping_timeout_ms" value="{{ s.ping_timeout_ms }}" inputmode="numeric"></label>
+    <button class="primary" type="submit">Save rules</button>
+  </form>
+</section>
+<section class="card narrow">
+  <h2>Where things are kept</h2>
+  <p>Site books, run history and these rules: <code>{{ data_dir }}</code></p>
+  <p class="hint">Uploaded captures are deleted once the site book is built; only the workbook and a preview are kept.
+     Site books never include config secrets (passwords, keys, SNMP communities).</p>
+</section>
+{% endblock %}

@@ -1,0 +1,512 @@
+<title>Site Book Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a manual. Sticky contents rail on the left (desktop), one reading column, command and sheet references as tables. */
+:root {
+  --bg: #f5f6f8; --paper: #ffffff; --ink: #18202c; --muted: #5a6577; --line: #dfe3ea;
+  --accent: #1f4fa8; --accent-soft: #e7edf9; --code-bg: #eef1f5;
+  --ok: #e2f2e5; --ok-ink: #1d6b31; --warn: #fff3d4; --warn-ink: #855600; --bad: #fde2df; --bad-ink: #a2231b; --na: #eceff3; --na-ink: #667080;
+  --f-body: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151b; --paper: #1a2029; --ink: #e4e8ee; --muted: #9aa5b5; --line: #2b3441;
+  --accent: #7aa5f5; --accent-soft: #1c2a42; --code-bg: #222a35;
+  --ok: #173220; --ok-ink: #8fd6a2; --warn: #3a2f12; --warn-ink: #f0c46a; --bad: #3d1c1a; --bad-ink: #f2a19a; --na: #232a33; --na-ink: #8d98a7;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #11151b; --paper: #1a2029; --ink: #e4e8ee; --muted: #9aa5b5; --line: #2b3441;
+  --accent: #7aa5f5; --accent-soft: #1c2a42; --code-bg: #222a35;
+  --ok: #173220; --ok-ink: #8fd6a2; --warn: #3a2f12; --warn-ink: #f0c46a; --bad: #3d1c1a; --bad-ink: #f2a19a; --na: #232a33; --na-ink: #8d98a7;
+  color-scheme: dark; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.6;
+       padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+code, kbd, pre { font-family: var(--f-mono); font-size: 0.86em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--paper); }
+pre { background: var(--code-bg); border-radius: 8px; padding: 12px 14px; overflow-x: auto; line-height: 1.5; margin: 0; }
+pre .p { color: var(--muted); user-select: none; }
+pre .c { color: var(--muted); }
+
+.wrap { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; padding-block: 40px 80px; }
+@media (max-width: 880px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 24px 60px; } }
+
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 0.9rem; }
+.toc .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 18px; }
+.mark { background: var(--accent); color: var(--paper); border-radius: 7px; padding: 2px 7px; font-size: 0.78rem; letter-spacing: 0.05em; font-family: var(--f-mono); }
+.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: s; }
+.toc li { counter-increment: s; }
+.toc a { display: block; padding: 4px 10px; border-left: 2px solid var(--line); color: var(--muted); text-decoration: none; }
+.toc a::before { content: counter(s) ". "; font-family: var(--f-mono); font-size: 0.8em; }
+.toc a:hover { color: var(--ink); border-left-color: var(--accent); }
+@media (max-width: 880px) { .toc { position: static; } .toc ol { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+
+main { min-width: 0; }
+header.doc { margin-bottom: 36px; }
+.eyebrow { font-family: var(--f-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(2rem, 4vw, 2.7rem); line-height: 1.15; margin: 6px 0 12px; letter-spacing: -0.02em; text-wrap: balance; }
+.lede { font-size: 1.12rem; color: var(--muted); max-width: 64ch; margin: 0; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px; font-size: 0.85rem; color: var(--muted); font-family: var(--f-mono); }
+
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 28px clamp(18px, 3vw, 36px); margin-bottom: 22px; scroll-margin-top: 16px; }
+h2 { font-size: 1.45rem; margin: 0 0 14px; letter-spacing: -0.01em; text-wrap: balance; display: flex; align-items: baseline; gap: 12px; }
+h2 .n { font-family: var(--f-mono); font-size: 0.85rem; color: var(--accent); font-weight: 500; }
+h3 { font-size: 1.05rem; margin: 26px 0 8px; }
+p, ul, ol.steps { max-width: 70ch; }
+p { margin: 0 0 12px; }
+ul { padding-left: 20px; margin: 0 0 12px; }
+li { margin: 3px 0; }
+
+ol.steps { list-style: none; padding: 0; margin: 0 0 12px; counter-reset: st; display: grid; gap: 14px; }
+ol.steps > li { counter-increment: st; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; align-items: start; margin: 0; }
+ol.steps > li::before { content: counter(st); width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+                        font-family: var(--f-mono); font-weight: 600; display: grid; place-items: center; font-size: 0.85rem; }
+ol.steps > li > div { min-width: 0; }
+ol.steps b { display: block; }
+
+.note { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; max-width: 70ch; }
+.note.warn { border-left-color: var(--warn-ink); background: var(--warn); }
+
+.tbl { overflow-x: auto; margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--bg); white-space: nowrap; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+td code { white-space: nowrap; }
+
+.chip { display: inline-block; font-family: var(--f-mono); font-size: 0.78rem; padding: 1px 8px; border-radius: 999px; font-weight: 500; white-space: nowrap; }
+.chip.ok { background: var(--ok); color: var(--ok-ink); } .chip.na { background: var(--na); color: var(--na-ink); }
+.chip.warn { background: var(--warn); color: var(--warn-ink); } .chip.bad { background: var(--bad); color: var(--bad-ink); }
+
+/* pipeline */
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 16px 0 6px; counter-reset: f; }
+.flow > div { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--bg); position: relative; min-width: 0; counter-increment: f; }
+.flow > div::before { content: counter(f); font-family: var(--f-mono); font-size: 0.75rem; color: var(--accent); }
+.flow b { display: block; font-size: 0.95rem; margin: 2px 0 4px; }
+.flow span { font-size: 0.82rem; color: var(--muted); display: block; line-height: 1.45; }
+.flow small { display: block; margin-top: 8px; font-family: var(--f-mono); font-size: 0.72rem; color: var(--accent); }
+@media (max-width: 880px) { .flow { grid-template-columns: minmax(0, 1fr); } }
+
+.files { font-family: var(--f-mono); font-size: 0.85rem; }
+.changes li { margin: 6px 0; }
+.changes .v { font-family: var(--f-mono); font-weight: 600; }
+footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top: 30px; }
+</style>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Contents">
+    <div class="brand"><span class="mark">SB</span> Site Book</div>
+    <ol>
+      <li><a href="#what">What it does</a></li>
+      <li><a href="#install">Install and start</a></li>
+      <li><a href="#use">Make a site book</a></li>
+      <li><a href="#captures">What to capture</a></li>
+      <li><a href="#workbook">The workbook</a></li>
+      <li><a href="#visio">The Visio diagram</a></li>
+      <li><a href="#dns">The DNS sheet</a></li>
+      <li><a href="#checks">The checks</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#data">Data and security</a></li>
+      <li><a href="#trouble">Troubleshooting</a></li>
+      <li><a href="#changes">What's changed</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="doc">
+      <div class="eyebrow">User guide</div>
+      <h1>Site Book: Cisco captures to an IT/OT Sitebook and a Visio diagram</h1>
+      <p class="lede">Point it at a folder of device captures and it builds the IT/OT Sitebook in the same layout as the NEET toolset's:
+        the same 60 sheets, in the same order, with the same columns. It also builds a Visio topology. You get CLI check, Links, STP and Site VLANs as extras at the end.</p>
+      <div class="meta"><span>Version 1.4</span><span>Updated 2 Dec 2026</span><span>Runs on your Mac only</span></div>
+    </header>
+
+    <section id="what">
+      <h2><span class="n">01</span> What it does</h2>
+      <p>Site Book is a small Python web app. It runs on your own Mac and you use it in your browser. You give it the captures from a site's
+        switches and routers (running configs and <code>show</code> command output). In about 17 seconds for a hundred devices, it gives you:</p>
+      <ul>
+        <li><b>An IT/OT Sitebook (.xlsx)</b> laid out like the NEET one: Index, Site Summary Report, Observations, the ISSUES sheets, INVENTORY, CONNECTIVITY,
+          ROUTING &amp; ADDRESSING, the hidden working sheets, and OTHER. Then seven extra sheets: Links, STP roots, STP blocked, STP ports, Site VLANs, PoE and CLI check.</li>
+        <li><b>A Visio network diagram</b> (.vsdx): every captured device and the links between them, laid out from the core down, ready to tidy in Visio.</li>
+        <li><b>A results page</b> in the browser showing the checks, platforms and models, and any commands that failed to capture. Every sheet can be previewed and filtered there.</li>
+        <li><b>A history</b> of the site books you've built, to download again or delete.</li>
+      </ul>
+      <p>It reads Cisco IOS, IOS-XE (Catalyst 9300/3850 and Rockwell Stratix) and NX-OS (Nexus 9000).
+        It doesn't connect to any devices. It only reads files you've already collected.</p>
+    </section>
+
+    <section id="install">
+      <h2><span class="n">02</span> Install and start</h2>
+      <h3>Once: install the libraries</h3>
+      <p>You need Python 3.10 or newer (<code>python3 --version</code> in Terminal). Unzip <code>SiteBook.zip</code> somewhere in your home folder, then:</p>
+      <pre><span class="p">$ </span>cd ~/Downloads/SiteBook
+<span class="p">$ </span>python3 -m pip install --user -r requirements.txt</pre>
+      <p>That installs five libraries: Flask (the web app), openpyxl (writes Excel), TextFSM with ntc-templates (read Cisco command output) and netaddr (MAC vendor names).
+        After updating from an older version, run the same command again to add netaddr.</p>
+
+      <h3>Each time: start it</h3>
+      <pre><span class="p">$ </span>python3 app.py</pre>
+      <p>Your browser opens at <code>http://127.0.0.1:8080</code>. You can also double-click <code>start.command</code> in Finder.
+        Leave the Terminal window open while you use it, and press <kbd>Ctrl</kbd>+<kbd>C</kbd> there to stop it.
+        Flask prints a "development server" warning when it starts. That's normal for a tool only you use.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>--port 8090</code></td><td>Use another port if 8080 is taken.</td></tr>
+          <tr><td><code>--no-browser</code></td><td>Start without opening the browser.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Without the browser</h3>
+      <p>The same engine runs from Terminal. It writes the workbook and the Visio diagram (add <code>--no-visio</code> to skip the diagram) and prints the checks:</p>
+      <pre><span class="p">$ </span>python3 sitebook_cli.py "/path/to/captures" --site "Site 1234 Plant" --previous "last sitebook.xlsx" --dns
+<span class="c">Visio diagram -> Site 1234 Plant Topology 20261202 1652.vsdx  (112 devices, 152 links)
+112 devices -> Site 1234 Plant - IT OT Sitebook 20261202 1652.xlsx  (16 s)
+  Native VLAN mismatches on links        5   see Links
+  STP blocked ports                    540   see STP blocked</span></pre>
+
+      <h3>Updating to a new version</h3>
+      <p>Stop the app, unzip the new <code>SiteBook.zip</code> over the old folder, and start it again.
+        Double-clicking the zip in Finder makes a new folder ("SiteBook 2") instead of replacing the old one. Either copy <code>data/</code> into the new folder, or unzip in Terminal with <code>unzip -o SiteBook.zip</code>. Your site books and history are in
+        <code>data/</code> and are kept.</p>
+    </section>
+
+    <section id="use">
+      <h2><span class="n">03</span> Make a site book</h2>
+      <ol class="steps">
+        <li><div><b>Click New site book</b>Give it a site name (for example <code>Site 1234 Plant</code>). It's used in the file name and on the Summary sheet.</div></li>
+        <li><div><b>Choose the captures, in one of three ways</b>
+          <ul>
+            <li><b>A folder:</b> pick the capture folder. Sub-folders are read too. Your browser uploads the files to the app, with a progress bar.</li>
+            <li><b>A zip:</b> a .zip of the capture folder (up to 1 GB).</li>
+            <li><b>A path on this Mac:</b> paste the folder's path and it's read in place, with nothing copied. This is quickest for big sets.
+              In Finder, select the folder and press <kbd>Option</kbd>+<kbd>Cmd</kbd>+<kbd>C</kbd> to copy its path.</li>
+          </ul></div></li>
+        <li><div><b>Optional: tick "DNS lookup and 2 x ping"</b>Adds the <a href="#dns">DNS sheet</a>. Your Mac has to be on the site network or VPN, and the pings need to be agreed for the site.</div></li>
+        <li><div><b>Optional: choose the previous site book</b>Your last NEET sitebook, or one from this tool. It's used to:
+          <ul>
+            <li>show what changed (<i>HW IP Validation</i>, <i>CDP Changes</i>, Capture Audit's "Last time")</li>
+            <li>carry forward the columns engineers fill in on <i>Devices and Serials</i>: Location, Asset Tag, Site Provided Location, Rack El Picture, New Hostname / Location / IP / PID, MOP, MOP Type, MOP Cut, Patched To, Rack, RU, Rack Depth, power supplies, socket type, available ports and DLR</li>
+          </ul>
+          Leave it out and the last build with the same site name is used instead.</div></li>
+        <li><div><b>Click Build the site book and watch the progress</b>The bar shows the percentage, what it's working on, the time left and the time elapsed. For example:
+          <ul>
+            <li>"Interfaces (SITE-SW01)"</li>
+            <li>"DNS + ping: 1,240 of 3,068 IPs (now 10.20.30.31)"</li>
+            <li>"Writing MAC Table"</li>
+          </ul>
+          Each stage works out the time left from its own pace, plus an estimate for the stages still to come, so the figure stays close as it moves from parsing to DNS to writing.
+          For uploads, the first bar shows MB sent. You can leave the page and come back; the build carries on.</div></li>
+        <li><div><b>Read the results</b>The results page shows:
+          <ul>
+            <li>totals (devices, interfaces, links, VLANs, MAC entries)</li>
+            <li><b>Checks</b>, with anything flagged highlighted. Click a sheet name to jump to that sheet.</li>
+            <li><b>Platforms</b> by model, then <b>Capture problems</b> (devices where the collector failed) and files it skipped.</li>
+            <li>A preview of every sheet. The filter box searches all columns. The preview shows up to 500 rows; the workbook has them all.</li>
+          </ul></div></li>
+        <li><div><b>Download the site book and the diagram</b><b>Download site book</b> gives the .xlsx. Every data sheet is an Excel table, so you can use the filter arrows, sort, or add columns.
+          <b>Download Visio diagram</b> gives the topology as a .vsdx (see <a href="#visio">The Visio diagram</a>). Both are made in the same build.</div></li>
+      </ol>
+      <p><b>History</b> lists every run, with how many checks were flagged. Download the Excel or Visio file again, or delete a run.
+        <b>Settings</b> holds the site rules (next) and shows where your site books are stored.</p>
+      <h3>Site rules (Settings)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Rule</th><th>Default</th><th>Used for</th></tr></thead>
+        <tbody>
+          <tr><td>Management VLAN</td><td><code>3899</code></td><td>HW IP Validation: an OT switch with an SVI in this VLAN is OK or FIXED (its IP becomes the one on Devices and Serials); one without it is FAIL, "not yet migrated".</td></tr>
+          <tr><td>Parking VLAN</td><td><code>990</code></td><td>The "In 990" / "VLAN 990" columns (Interface Summary, Stack_Member_Summary, NETDIA Int Status).</td></tr>
+          <tr><td>IT hostname pattern</td><td><code>^[A-Z]{5}P\d\d</code></td><td>IT vs OT on Devices and Serials, Networks, Zone Check and the Site Summary. ABCDEP01... is IT; everything else is OT, with the reason taken from the management subnet.</td></tr>
+          <tr><td>Counter Unused minimum uptime</td><td>28 days</td><td>Stack_Member_Summary: not-connected access ports with zero packets count as unused only once the switch has been up this long. Counters on a switch that has just rebooted mean nothing.</td></tr>
+          <tr><td>End-of-life PIDs</td><td>1783-MS06T, 1783-MS10T, 1783-MX08T, WS-C3850-24XS-S</td><td>EoL Devices. A starting list; add PIDs one per line.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="captures">
+      <h2><span class="n">04</span> What to capture</h2>
+      <h3>File layouts it reads</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Layout</th><th>Files</th></tr></thead>
+        <tbody>
+          <tr><td>NCM style</td><td><code>HOST_yyyymmdd_hhmmss.cfg</code> (running config) plus <code>HOST_additional_commands_yyyymmdd_hhmmss.txt</code>,
+            where each command starts on a line <code>$ show ...</code></td></tr>
+          <tr><td>Terminal log</td><td>Any .txt or .log with prompts like <code>SITE-SW01#show cdp neighbor detail</code>. One file per device or several devices in one file.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Files are paired by host name, and the capture date comes from the file name. Anything it can't recognise (like a <code>backup_summary</code> file) is listed under "Files not read", not guessed at.</p>
+
+      <h3>Commands and what they feed</h3>
+      <p>Abbreviations are fine: <code>sh int trunk</code>, <code>show interfaces trunk</code> and <code>show int trunk</code> are the same command.
+        A command a platform doesn't have (like <code>show vpc brief</code> on a Catalyst) is marked <span class="chip na">not supported</span>. That's normal and doesn't count as a problem.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Command</th><th>Used for</th></tr></thead>
+        <tbody>
+          <tr><td><code>show version</code></td><td>Model, serials, stack members, software, image, uptime, last reload reason, platform detection</td></tr>
+          <tr><td><code>show inventory</code></td><td>Inventory sheet (chassis, modules, PSUs, SFPs)</td></tr>
+          <tr><td><code>show interfaces status</code></td><td>Interfaces: status, VLAN, duplex, speed, type; port counts on Devices</td></tr>
+          <tr><td><code>show interfaces</code></td><td>Interfaces: MTU, input/output errors, CRC, last input</td></tr>
+          <tr><td><code>show interfaces switchport</code></td><td>Interfaces: mode, access, voice and native VLAN</td></tr>
+          <tr><td><code>show interfaces trunk</code></td><td>Trunks sheet: allowed, active and forwarding VLANs; Links native and allowed checks</td></tr>
+          <tr><td><code>show cdp neighbors detail</code><br><code>show lldp neighbors detail</code></td><td>Neighbours and Links, neighbour columns on Interfaces, Mgmt IP on Devices</td></tr>
+          <tr><td><code>show etherchannel summary</code><br><code>show port-channel summary</code></td><td>Port-channels; Po columns on Interfaces and Links</td></tr>
+          <tr><td><code>show vpc brief</code></td><td>vPC (NX-OS)</td></tr>
+          <tr><td><code>show vlan</code></td><td>VLANs and Site VLANs (names with spaces are kept whole)</td></tr>
+          <tr><td><code>show spanning-tree</code><br><code>show spanning-tree blockedports</code></td><td>STP roots, STP ports, STP blocked; root bridges on Site VLANs</td></tr>
+          <tr><td><code>show ip interface brief</code></td><td>IP interfaces</td></tr>
+          <tr><td><code>show ip route summary</code><br><code>show ip route 0.0.0.0</code></td><td>Routing: routes by protocol, default route</td></tr>
+          <tr><td><code>show ip arp</code></td><td>ARP, and the IP column on the MAC table</td></tr>
+          <tr><td><code>show mac address-table</code></td><td>MAC table</td></tr>
+          <tr><td><code>show power inline</code></td><td>PoE, and PoE columns on Interfaces</td></tr>
+          <tr><td>Running config</td><td>SNMP location, domain name, default gateway. Nothing else is copied from it.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Other commands in your capture set are still listed on the CLI check (OSPF, EIGRP, BGP, PIM, QoS, SPAN, environment and power) so you can see they were captured,
+        but they don't have their own sheets yet.</p>
+    </section>
+
+    <section id="workbook">
+      <h2><span class="n">05</span> The workbook</h2>
+      <p>The sheets, their order, their columns and their look follow the NEET IT/OT Sitebook. That includes the Aptos Narrow font, the plain header row with a filter and frozen top row,
+        the title blocks on the ISSUES sheets, the tab colours, and the working sheets hidden at the end. The Index links to every sheet.
+        Values come from the captures alone. A sheet that needs another input keeps its headers and gets a yellow note saying what to add.</p>
+      <h3>Filled from the switch captures</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Group</th><th>Sheets</th></tr></thead>
+        <tbody>
+          <tr><td>START HERE</td><td>Site Summary Report (KPIs, role totals, SNMP summary, subnets per /16), Observations (headings with counts and links; add your notes under each)</td></tr>
+          <tr><td>ISSUES</td><td>Capture Summary, Capture Audit, NEET Final Checks, HW IP Validation, CDP Changes, Devices not in Tools, EoL Devices, SPOF, Stack_Member_Summary,
+            SNMP Status, Secondary Addressing, Private IP, Filtered Multi MAC Interfaces, VLAN Inconsistencies</td></tr>
+          <tr><td>INVENTORY</td><td>Devices and Serials (one row per stack member and Stratix 8000 expansion module, e.g. SITE-DIST01 and SITE-DIST01-2), HW Info, Equipment (grouped by location),
+            AP Info and AP report (from the switches' CDP), PDU Info (PDU makers' MACs on switch ports), OUI</td></tr>
+          <tr><td>CONNECTIVITY</td><td>CDP Info, CDP Host, LLDP Info, Interface Info (plus a CRC column), Interface Summary, Enhanced Interface Info, Etherchannel Summary, Trunk Info,
+            Allowed VLAN Info, VLAN Pivot, Multi MAC, MAC Table, ARP Table</td></tr>
+          <tr><td>ROUTING &amp; ADDRESSING</td><td>Networks, IP Info, IP Routes (static routes and their names)</td></tr>
+          <tr><td>Working (hidden)</td><td>File Capture Issues, Command Capture Details, File Details, zz_Capture_Have, Uplink Info, Stack Links</td></tr>
+          <tr><td>OTHER</td><td>Device Replacement Map (instructions), Workfront Import (the counts row), NETDIA Int Status, Zone Check</td></tr>
+          <tr><td>EXTRA (Site Book)</td><td>Links (both ends side by side), STP roots, STP blocked, STP ports, Site VLANs, PoE, CLI check</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Need other inputs (headers kept, with a note)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Sheet</th><th>Needs</th></tr></thead>
+        <tbody>
+          <tr><td>PTP Report, PTP Ports</td><td><code>show ptp clock</code>, <code>show ptp parent</code>, <code>show ptp port</code> in the captures. The PTP mode on Devices and Serials comes from the config.</td></tr>
+          <tr><td>AP Info (full)</td><td>WLC captures (<code>show ap summary</code>, <code>show ap config general</code>) for MAC, location, image, group and serial</td></tr>
+          <tr><td>ADV BGP Routes</td><td><code>show ip bgp neighbors &lt;peer&gt; advertised-routes</code></td></tr>
+          <tr><td>FW IP, FW ARP, FW Ports</td><td>Firewall captures</td></tr>
+          <tr><td>WAN Circuits, Versa Info</td><td>Versa router captures</td></tr>
+          <tr><td>WLC Neighbours</td><td>An AireOS WLC capture with <code>show cdp neighbors detail</code></td></tr>
+          <tr><td>UVEx Ports</td><td>Paste your UVEx export (instructions on the sheet)</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Where it differs from NEET</h3>
+      <ul>
+        <li>The "(target 17.18.01)" text after the Stratix series isn't added. That's a customer target-version list the captures don't carry.</li>
+        <li>PTP clock identity and grandmaster stay blank without PTP output.</li>
+        <li>Routing enabled is filled (<code>ip routing</code> in the config); NEET leaves it blank.</li>
+        <li>Counts that depend on other inputs (APs from a WLC, firewalls, BGP-advertised networks) are 0 in the Site Summary and Workfront rows, and say so.</li>
+      </ul>
+      <h3>Reading the CLI check</h3>
+      <p><span class="chip ok">ok</span> captured and read &nbsp; <span class="chip na">not supported</span> the platform has no such command &nbsp;
+        <span class="chip na">feature off</span> e.g. "% BGP not active" &nbsp; <span class="chip warn">empty</span> ran but returned nothing &nbsp;
+        <span class="chip bad">FAILED</span> the collector timed out or errored &nbsp; <span class="chip bad">MISSING</span> other devices in the set have it, this one doesn't</p>
+      <p>FAILED and MISSING are worth recapturing. The others are expected.</p>
+    </section>
+
+    <section id="visio">
+      <h2><span class="n">06</span> The Visio diagram</h2>
+      <p>One page, made from the same CDP/LLDP links as the Links sheet. It's a starting point for the site diagram: the devices and links are right, and you then arrange it the way you like.</p>
+      <ul>
+        <li><b>Boxes</b> are the captured devices: host name, model (with stack size, e.g. <code>C9300-24S x2</code>) and management IP.
+          Colour shows the platform: blue NX-OS, green IOS-XE Catalyst, purple IOS, orange Rockwell Stratix.</li>
+        <li><b>Shape data</b> on each box (in Visio: right-click > Data > Shape Data) holds model, platform, version, serial, mgmt IP, SNMP location and port counts.</li>
+        <li><b>Lines</b> are one per pair of linked devices. The label reads <i>upper device's port - lower device's port</i>, e.g. <code>Gi2/0/1 - Gi1/2</code>.
+          A thick line is several links or a port-channel ("2 links (Po 1 / Po 12)"). A red line has an issue from the Links sheet, such as a native VLAN mismatch, written on the line.
+          The full port list and any issue are in each line's shape data.</li>
+        <li><b>Lines are glued</b> to both devices, so when you drag a box its lines follow.</li>
+      </ul>
+      <h3>How it's laid out</h3>
+      <p>Each connected group of devices is drawn as a tree from its STP root, the device that is root bridge for the most VLANs (usually the site's core L3 switch).
+        The branches under it are packed in rows so the page isn't one long strip. Switches with nothing below them are stacked in a column under their uplink switch.
+        Redundant links are drawn as well, so expect some lines to cross. Devices with no link to another captured device sit in a row at the bottom.</p>
+      <h3>Opening it</h3>
+      <p>Visio has no Mac app. Open the .vsdx in <b>Visio for the web</b> (upload it to your work OneDrive and open it from there) or Visio on Windows.
+        Big sites make a big page (about 36 x 40 inches for 110 switches), so use <i>Fit to window</i>, then zoom in. To print, use Design > Size > Fit to drawing, or print to fit one page.</p>
+      <div class="note">It only shows devices in the capture set. Neighbours that weren't captured (APs, phones, PLCs) are on the Neighbours sheet but not in the diagram.</div>
+    </section>
+
+    <section id="dns">
+      <h2><span class="n">07</span> The DNS sheet</h2>
+      <p>Optional (tick it on New site book, or <code>--dns</code> on the command line). For every IPv4 address in the book, it records:</p>
+      <ul>
+        <li>the reverse DNS name</li>
+        <li>whether that name resolves back to the same address</li>
+        <li>two pings</li>
+        <li>where the address is on the network: switch, port, access or trunk, and VLANs</li>
+      </ul>
+      <p>The addresses come from switch management IPs, switch SVIs, CDP neighbours and the ARP tables, each listed once. The sheet sits after IP Routes.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Column</th><th>What it holds</th></tr></thead>
+        <tbody>
+          <tr><td>DNS Name (PTR)</td><td>Reverse lookup from this Mac's DNS servers. Blank means no PTR record.</td></tr>
+          <tr><td>Forward Lookup, Forward Match</td><td>The name looked up again. <b>No</b> (red) means the PTR name points somewhere else: a stale record.</td></tr>
+          <tr><td>Ping 1, Ping 2 (ms)</td><td>Round-trip times, or <code>timeout</code>. Result: Reachable (green), Partial (1 of 2), No reply (red).
+            No reply isn't proof a device is down: firewalls and OT devices often drop ICMP.</td></tr>
+          <tr><td>Switch, Switch Port</td><td>Where it plugs in. The IP is matched to a MAC through ARP, the MAC is found in the MAC tables, and the edge port is the one with no switch behind it,
+            not an uplink that also learned the MAC. A switch's own address shows <i>self (management IP, SVI Vlan3899)</i>. A CDP neighbour shows the port CDP sees it on.
+            If the MAC is only seen on an uplink to a switch that wasn't captured, the port is marked <i>(uplink - end port not captured)</i>.</td></tr>
+          <tr><td>Port Mode, VLAN(s)</td><td><b>access</b> and its VLAN; <b>trunk</b> with the allowed VLANs and the VLAN the MAC was seen in (VM hosts, firewalls, unmanaged switches); <b>routed</b> for SVIs.</td></tr>
+          <tr><td>MAC, OUI, Seen As, Seen On</td><td>The MAC and its maker, where the address came from (ARP, Switch SVI, Switch mgmt, CDP neighbour), and the switch and interface that reported it.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Before you tick it</h3>
+      <ul>
+        <li><b>Your Mac must be on the site network</b> (or a VPN that reaches it). Otherwise every address is "No reply" and names come from whatever DNS the Mac has.</li>
+        <li><b>It pings every address.</b> That's about two minutes for 3,000 addresses at 64 at a time. OT monitoring (Claroty, Nozomi and the like) may flag it as a scan,
+          and some plants want that agreed first. Settings has the pace (lookups/pings at a time) and the wait per ping.</li>
+        <li>It uses macOS's own <code>ping</code>, with no admin rights needed. Each address is checked to be a plain IPv4 address before it's passed to ping.</li>
+      </ul>
+    </section>
+
+    <section id="checks">
+      <h2><span class="n">08</span> The checks</h2>
+      <p>A flagged check isn't necessarily a fault. It's something to confirm is intended. The checks appear on the results page and in <i>NEET Final Checks</i>
+        (with an OK / WARN / INFO line for every sheet), and each points to the sheet that lists the rows.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Check</th><th>What it means</th><th>Usually</th></tr></thead>
+        <tbody>
+          <tr><td>Commands that FAILED</td><td>The collector couldn't capture a command (<code>[COMMAND FAILED</code>, "Pattern not detected")</td><td>Recapture that device; its sheets are missing those rows</td></tr>
+          <tr><td>Commands MISSING</td><td>A command captured on other devices in the set isn't in this device's capture</td><td>The collector's command list differed for this device; recapture</td></tr>
+          <tr><td>No running config</td><td>Show commands but no .cfg</td><td>SNMP location, domain and gateway will be blank</td></tr>
+          <tr><td>Err-disabled ports</td><td>Ports shut down by the switch (BPDU guard, port security, link flap)</td><td>Check the cause before re-enabling</td></tr>
+          <tr><td>Half-duplex ports</td><td>Connected ports running half duplex</td><td>Often old OT kit, or a speed/duplex mismatch with the far end</td></tr>
+          <tr><td>Ports with CRC errors</td><td>Non-zero CRC counter</td><td>Cabling, optics or duplex. Look at the counter against uptime.</td></tr>
+          <tr><td>Links seen from one end only</td><td>Device A sees B by CDP/LLDP but B doesn't see A</td><td>CDP/LLDP off on one side, or a capture missing</td></tr>
+          <tr><td>Native VLAN mismatches</td><td>The two ends of a trunk have different native VLANs</td><td>Fix it: traffic leaks between VLANs and CDP logs errors</td></tr>
+          <tr><td>Access / trunk mismatches</td><td>One end is a trunk, the other is access</td><td>Usually a mistake, unless it's a deliberate single-VLAN handoff</td></tr>
+          <tr><td>VLANs with different names</td><td>The same VLAN ID has different names on different switches</td><td>Cosmetic, but worth tidying for documentation</td></tr>
+          <tr><td>VLANs with more than one STP root</td><td>Switches disagree on the root bridge for a VLAN</td><td>Separate STP domains (common between OT cells and IT), or a domain split you didn't intend</td></tr>
+          <tr><td>STP blocked ports</td><td>Ports in blocking or alternate state</td><td>Normal on redundant uplinks. Check any that aren't.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="how">
+      <h2><span class="n">09</span> How it works</h2>
+      <div class="flow" role="list">
+        <div role="listitem"><b>Read</b><span>Finds capture files, pairs config and command files by host, and splits the output into one block per command.</span><small>engine/capture.py</small></div>
+        <div role="listitem"><b>Identify</b><span>Works out the platform from <code>show version</code> (IOS, IOS-XE or NX-OS) and gives each command a status: ok, not supported, failed and so on.</span><small>engine/capture.py</small></div>
+        <div role="listitem"><b>Parse</b><span>Turns command output into rows, using ntc-templates (TextFSM) plus its own parsers where templates fall short.</span><small>engine/parsers.py</small></div>
+        <div role="listitem"><b>Correlate</b><span>Joins devices together: links from both ends, site-wide VLANs, STP roots, MAC to IP, and the checks.</span><small>engine/sitebook.py</small></div>
+        <div role="listitem"><b>Write</b><span>Builds the Excel workbook (Summary, tables, freeze panes, colours, links), then the Visio diagram from the same links.</span><small>engine/sitebook.py, engine/visio.py</small></div>
+      </div>
+      <h3>A few details worth knowing</h3>
+      <ul>
+        <li><b>Its own parsers</b> handle the places the standard templates fall short. ntc-templates has no IOS template for <code>show interfaces trunk</code>.
+          Its VLAN template cuts names at the first space ("Packing VLAN" becomes "Packing"), and NX-OS status tables need column-position parsing.</li>
+        <li><b>Links</b> match a neighbour's name (domain and any "(serial)" suffix removed) to a captured device, then pair the two ends by port.
+          Each link appears once, with both ends' trunk settings compared. If older IOS doesn't give the local port in LLDP detail, it's taken from the LLDP summary.</li>
+        <li><b>Mgmt IP</b> comes from what neighbours report over CDP/LLDP, which is the address the rest of the network reaches the device on.</li>
+        <li><b>Values starting with</b> <code>= + - @</code> are written as text so Excel never treats them as formulas.</li>
+      </ul>
+      <h3>The app</h3>
+      <p><code>app.py</code> is a Flask web server that listens on <code>127.0.0.1</code> only. A build runs in a background thread, and the page polls it for the percentage and step.
+        The time left is worked out in the browser from progress so far and smoothed so it doesn't jump around.
+        Each run is a folder in <code>data/runs/</code> with the workbook, a JSON preview for the browser, and a <code>run.json</code> summary.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>File</th><th>What's in it</th></tr></thead>
+        <tbody class="files">
+          <tr><td>app.py</td><td>The web app: pages, uploads, background builds, progress, history</td></tr>
+          <tr><td>sitebook_cli.py</td><td>The same build from Terminal</td></tr>
+          <tr><td>engine/capture.py</td><td>Reading and splitting captures, command statuses, platform detection</td></tr>
+          <tr><td>engine/parsers.py</td><td>Interface names, ntc-templates calls, trunk/VLAN/STP/route parsers</td></tr>
+          <tr><td>engine/sitebook.py</td><td>Every sheet and check, and the Excel writer</td></tr>
+          <tr><td>engine/neet.py</td><td>The NEET-layout sheets: one function per sheet, the IT/OT and management-IP rules, change tracking</td></tr>
+          <tr><td>engine/neet_writer.py</td><td>Writes the NEET-layout workbook (streamed, so 50,000-row MAC tables stay quick)</td></tr>
+          <tr><td>engine/neet_layout.json</td><td>The template: sheet order, headers, widths, tab colours, header styles and the Index text</td></tr>
+          <tr><td>engine/config.py</td><td>Reads the few config facts the book needs (listed under Data and security) and nothing else</td></tr>
+          <tr><td>engine/netcheck.py</td><td>The DNS sheet: collects the site's IPs, locates each one's switch port, reverse/forward DNS and 2 pings, in parallel</td></tr>
+          <tr><td>engine/previous.py</td><td>Reads a previous site book for change tracking and carried-forward columns</td></tr>
+          <tr><td>engine/visio.py</td><td>The Visio diagram: layout and the .vsdx file. A .vsdx is a zip of XML parts, written directly, with no Visio or extra library needed.</td></tr>
+          <tr><td>web/templates, web/static</td><td>The pages, style and script (no internet needed)</td></tr>
+          <tr><td>GUIDE.html</td><td>This guide (also under Guide in the app)</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="data">
+      <h2><span class="n">10</span> Data and security</h2>
+      <ul>
+        <li><b>Only your Mac can reach it.</b> The app listens on 127.0.0.1, so nothing else on the network can connect. There's no login for that reason.
+          It also refuses requests addressed to any other host name, and form posts without its own token, so a web page you visit can't use it.</li>
+        <li><b>No secrets in the site book.</b> It never copies config lines. From a config it reads only these:
+          <ul>
+            <li>interface descriptions, IP addresses (primary and secondary), DHCP helpers, VRF, channel-group and mode, voice VLAN, shutdown</li>
+            <li><code>ip routing</code>, static routes and their names, <code>snmp-server location</code></li>
+            <li>whether REP, DLR, PTP and NTP are configured, and StackWise Virtual links</li>
+          </ul>
+          Passwords, enable secrets, keys, SNMP communities, users, TACACS/RADIUS keys and certificates are never read or written.</li>
+        <li><b>A previous site book you upload</b> is read for four sheets (Devices and Serials, CDP Info, the capture lists, the run time) and then deleted.</li>
+        <li><b>The captures do contain secrets.</b> Keep capture folders in work storage (your work OneDrive), not personal cloud or email.</li>
+        <li><b>Uploads are deleted</b> as soon as the site book is built. A path on your Mac is read in place and not copied.</li>
+        <li><b>The DNS sheet is the only part that touches the network</b>, and only when you tick it: DNS lookups through your Mac's resolver and ICMP pings to the site's own addresses.</li>
+        <li><b>Nothing leaves your Mac.</b> No internet connection is used. The pages load nothing from outside, and a strict Content-Security-Policy blocks injected scripts.</li>
+        <li><b>Where it's stored:</b> <code>data/</code> inside the SiteBook folder (Settings shows the full path). Delete runs from History, or delete the folder.</li>
+      </ul>
+      <div class="note warn">This is a personal tool on a work laptop. If you want to share it with the team, it needs a login back and HTTPS, and IT should look at it first.</div>
+    </section>
+
+    <section id="trouble">
+      <h2><span class="n">11</span> Troubleshooting</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>You see</th><th>Try</th></tr></thead>
+        <tbody>
+          <tr><td>Address already in use</td><td>It's already running in another Terminal window, or something else is using 8080: <code>python3 app.py --port 8090</code></td></tr>
+          <tr><td>pip install refused</td><td>Corporate Macs can block pip. Ask IT to allow the four libraries in <code>requirements.txt</code>; don't work around the block.</td></tr>
+          <tr><td>No device captures found</td><td>Check the folder holds the .cfg/.txt files (not a zip of a zip). Files stored only in OneDrive (cloud icon) need downloading first: right-click > Always Keep on This Device.</td></tr>
+          <tr><td>A device has blank columns</td><td>Look at its row on CLI check. FAILED or MISSING commands mean the capture didn't get that data.</td></tr>
+          <tr><td>Mgmt IP blank</td><td>None of its neighbours in the capture set reported it, e.g. an edge switch whose upstream wasn't captured.</td></tr>
+          <tr><td>"This form has expired"</td><td>The page was open across an app restart. Reload it.</td></tr>
+          <tr><td>404 Not Found</td><td>An old address, a run deleted in History, or the browser opening an old copy of the app. Go to <code>http://127.0.0.1:8080/</code>.
+            If you unzipped a new version and macOS made "SiteBook 2", you're probably still running the old folder: stop it, then start <code>app.py</code> in the new one.</td></tr>
+          <tr><td>HW IP Validation lists many devices as missing</td><td>The previous book covered devices this capture set doesn't. Devices not seen by any switch in this set are counted but not listed; ones still seen in CDP/LLDP are listed as NOT CAPTURED.</td></tr>
+          <tr><td>A sheet has only headers and a yellow note</td><td>It needs an input the captures don't have; the note says which. See <a href="#workbook">The workbook</a>.</td></tr>
+          <tr><td>DNS sheet: everything "No reply"</td><td>The Mac isn't on the site network or VPN, or ICMP is blocked between you and the site.</td></tr>
+          <tr><td>DNS sheet only has a note</td><td>The tickbox wasn't ticked, or <code>ping</code> wasn't found on this computer.</td></tr>
+          <tr><td>No Visio button on a run</td><td>The run is from before 1.2. Build it again.</td></tr>
+          <tr><td>Visio diagram is crowded</td><td>Normal for a big site with redundant links. Drag boxes to tidy it; the lines follow. Or select a branch and use Arrange > Position.</td></tr>
+          <tr><td>The page says it lost contact</td><td>The Terminal window was closed or the Mac slept. Start it again; finished runs are still in History.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="changes">
+      <h2><span class="n">12</span> What's changed</h2>
+      <ul class="changes">
+        <li><span class="v">1.4</span> &middot; 2 Dec 2026 &middot; <b>DNS sheet</b>: reverse DNS, forward check and 2 x ping for every IP on the site, with the switch, port, access/trunk and VLANs each is on (opt-in; <code>--dns</code> on the command line).
+          The progress bar shows what it's working on at each stage, with time left estimated per stage. Ping pace and wait on Settings.</li>
+        <li><span class="v">1.3</span> &middot; 2 Dec 2026 &middot; <b>NEET layout</b>: the workbook now matches the NEET IT/OT Sitebook (60 sheets, same order, columns and look), with Links, STP, Site VLANs, PoE and CLI check as extras.
+          Optional previous site book for change tracking and carried-forward engineer columns. Site rules on Settings (management VLAN, parking VLAN, IT hostname pattern, EoL PIDs).
+          OUI vendor lookups (adds the netaddr library). <code>sitebook_cli.py</code> gains <code>--previous</code> and <code>--settings</code>.</li>
+        <li><span class="v">1.2</span> &middot; 2 Dec 2026 &middot; <b>Visio diagram</b>: each build also makes a .vsdx topology, from the Download Visio diagram button or History (and <code>sitebook_cli.py</code>).
+          Old login and setup addresses now go to the start page instead of a 404. App icon added.</li>
+        <li><span class="v">1.1</span> &middot; 2 Dec 2026 &middot; Progress bars show the percentage, time left and time elapsed, for the upload and the build. The bar moves at a steady pace, including while Excel saves.
+          Mistakes like a wrong path show on the same page. This guide added, under Guide in the app.</li>
+        <li><span class="v">1.0</span> &middot; 2 Dec 2026 &middot; First version: folder, zip or path input; 19 sheets plus Summary; checks; history; command-line build. The login was removed: it's local only.</li>
+      </ul>
+    </section>
+
+    <footer>Site Book 1.4 &middot; your own tool, written fresh in Python</footer>
+  </main>
+</div>

@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}New site book - Site Book{% endblock %}
+{% block body %}
+<h1>New site book</h1>
+<form method="post" enctype="multipart/form-data" class="card" id="newform">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <label>Site name <span class="hint">goes in the file name and the title</span>
+    <input name="site" placeholder="e.g. Site 1234 Plant" maxlength="80"></label>
+
+  <fieldset>
+    <legend>Captures - pick one</legend>
+    <div class="choice">
+      <h3>A folder</h3>
+      <p class="hint">The folder of capture files (sub-folders are read too). Your browser uploads them to the app on this computer.</p>
+      <input type="file" name="files" id="files" webkitdirectory directory multiple>
+      <div class="sub" id="filecount"></div>
+    </div>
+    <div class="choice">
+      <h3>A zip</h3>
+      <p class="hint">A .zip of the capture folder.</p>
+      <input type="file" name="zip" accept=".zip,application/zip">
+    </div>
+    <div class="choice">
+      <h3>A path on this Mac</h3>
+      <p class="hint">Read in place, nothing copied. In Finder, select the folder and press Option+Cmd+C to copy its path.</p>
+      <input name="folder" placeholder="/Users/you/Documents/Captures/Site1234_2026-11-24">
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>DNS sheet (optional)</legend>
+    <label class="check"><input type="checkbox" name="dns" value="1"> DNS lookup and 2 x ping for every IP on the site</label>
+    <p class="hint">Reverse DNS, a forward check and two pings for each address in the ARP tables, switch SVIs and CDP, with the switch, port,
+      access/trunk and VLANs each one is on. Runs from this Mac, so it must be on the site network or VPN.
+      It sends pings to every address (about 2 minutes for 3,000): make sure that's agreed for the site, as OT monitoring may flag it.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Previous site book (optional)</legend>
+    <p class="hint">For HW IP Validation, CDP Changes and Capture Audit "last time", and to carry forward the engineer columns on
+      Devices and Serials (location, asset tag, rack, RU, MOP and so on). A NEET sitebook or one from this tool. If you leave it out,
+      the last build of the same site name is used.</p>
+    <input type="file" name="previous" accept=".xlsx,.xlsm">
+  </fieldset>
+
+  <p class="hint">Understood: NCM-style captures (<code>HOST_yyyymmdd_hhmmss.cfg</code> + <code>HOST_additional_commands_..._.txt</code>
+     with <code>$ show ...</code> lines) and terminal logs with <code>HOST#show ...</code> prompts.
+     IOS, IOS-XE (Catalyst, Stratix) and NX-OS.</p>
+  <div id="formerror" class="flash error hidden"></div>
+  <button class="primary big" type="submit" id="go">Build the site book</button>
+</form>
+<section class="card hidden" id="upload">
+  <h2>Uploading the captures</h2>
+  <div class="proghead"><b class="pct">0%</b><span class="eta">Working out the time left...</span></div>
+  <div class="bar"><div class="fill"></div></div>
+  <div class="progfoot"><span class="step"></span><span class="elapsed"></span></div>
+</section>
+{% endblock %}

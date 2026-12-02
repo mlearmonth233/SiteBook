@@ -1,0 +1,16 @@
+# run data: site books, history, uploads, settings - never commit
+data/
+# device captures and generated files may hold customer data or secrets
+*.cfg
+*.log
+captures/
+*.xlsx
+*.xlsm
+*.vsdx
+*.zip
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
