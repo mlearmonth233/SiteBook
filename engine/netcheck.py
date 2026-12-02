@@ -107,6 +107,10 @@ def collect_ips(sheets: dict) -> list[dict]:
             add(r.get('IP Address'), 'Switch SVI', r.get('Host'), 'VLAN %s' % r.get('L2 VLAN'))
     for r in rows('CDP Host'):
         add(r.get('IP'), 'CDP neighbour', r.get('Host'), r.get('Platform') or '')
+    for r in rows('AP Info'):
+        add(r.get('IP Address'), 'Access point', r.get('WLC') or '', r.get('Cisco AP Name') or '', r.get('MAC Address') or '')
+        if r.get('Switch'):
+            add_loc(str(r.get('IP Address') or ''), r.get('Switch'), r.get('Switch Int'), *mode_vlans(r.get('Switch'), r.get('Switch Int')))
     for r in rows('ARP Table'):
         add(r.get('IP Address'), 'ARP', r.get('Host'), r.get('Interface') or '', r.get('MAC Address') or '', r.get('OUI') or '')
 

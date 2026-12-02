@@ -61,8 +61,21 @@ def precheck(devices) -> dict:
     failed = {d.hostname: [c.text for c in d.commands if c.status == 'failed'] for d in devices}
     failed = {h: c for h, c in failed.items() if c}
     short = {}
+    from .wlc import is_wlc
     for d in devices:
         have = {canonical(c.text) for c in d.commands if c.status in ('ok', 'invalid', 'disabled', 'empty')}
+        if is_wlc(d):
+            want = {'show ap config general': 'show ap config general (AP inventory)',
+                    'show ap cdp neighbors': 'show ap cdp neighbors (AP switch ports)',
+                    'show redundancy': 'show redundancy / show chassis (HA state)',
+                    'show cdp neighbors detail': 'show cdp neighbors detail'}
+            lack = [txt for k, txt in want.items()
+                    if not any(h == k or h.startswith(k) for h in have)
+                    and not (k == 'show redundancy' and any(h.startswith('show chassis') for h in have))
+                    and not (k == 'show ap config general' and 'show ap summary' in have)]
+            if lack:
+                short[d.hostname] = lack
+            continue
         lack = [k for k in KEY_COMMANDS if k not in have and not (k == 'show interfaces trunk' and 'show interface trunk' in have)]
         if d.platform == 'cisco_nxos':
             lack = [k for k in lack if k not in ('show ip arp',)]

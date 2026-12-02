@@ -128,7 +128,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       <h1>Site Book: Cisco captures to an IT/OT Sitebook and a Visio diagram</h1>
       <p class="lede">Point it at a folder of device captures and it builds the IT/OT Sitebook in the same layout as the NEET toolset's:
         the same 60 sheets, in the same order, with the same columns. It also builds a Visio topology. You get CLI check, Links, STP and Site VLANs as extras at the end.</p>
-      <div class="meta"><span>Version 1.5</span><span>Updated 2 Dec 2026</span><span>Runs on your Mac only</span></div>
+      <div class="meta"><span>Version 1.6</span><span>Updated 2 Dec 2026</span><span>Runs on your Mac only</span></div>
     </header>
 
     <section id="what">
@@ -255,6 +255,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
         <tbody>
           <tr><td>NCM style</td><td><code>HOST_yyyymmdd_hhmmss.cfg</code> (running config) plus <code>HOST_additional_commands_yyyymmdd_hhmmss.txt</code>,
             where each command starts on a line <code>$ show ...</code></td></tr>
+          <tr><td>WLC log</td><td>A 9800 or AireOS terminal log (e.g. <code>WLC003.log</code>) in the same folder. It's read as a WLC and fills AP Info, AP report, WLC Neighbours and the WLC HA block. <code>| include</code> filters are fine.</td></tr>
           <tr><td>Terminal log</td><td>Any .txt or .log with prompts like <code>SITE-SW01#show cdp neighbor detail</code>. One file per device or several devices in one file.</td></tr>
         </tbody>
       </table></div>
@@ -283,6 +284,13 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
           <tr><td><code>show mac address-table</code></td><td>MAC table</td></tr>
           <tr><td><code>show power inline</code></td><td>PoE, and PoE columns on Interfaces</td></tr>
           <tr><td>Running config</td><td>SNMP location, domain name, default gateway. Nothing else is copied from it.</td></tr>
+          <tr><td>WLC: <code>show ap config general</code></td><td>AP Info: name, MAC, IP, DHCP / static, location, policy / site / RF tags, primary-secondary-tertiary controller, model, version, serial</td></tr>
+          <tr><td>WLC: <code>show ap summary</code></td><td>AP Info gaps (model, MAC, IP, location) when config general is filtered or missing</td></tr>
+          <tr><td>WLC: <code>show ap ethernet statistics</code></td><td>AP Speed and the AP's own uplink state</td></tr>
+          <tr><td>WLC: <code>show ap cdp neighbors</code></td><td>The AP's switch and port, when the access switches aren't in the capture set</td></tr>
+          <tr><td>WLC: <code>show wireless client summary</code></td><td>Clients per AP</td></tr>
+          <tr><td>WLC: <code>show redundancy</code> / <code>show chassis</code></td><td>WLC HA state on HW IP Validation (AireOS: <code>show redundancy summary</code>)</td></tr>
+          <tr><td>WLC: <code>show cdp neighbors detail</code></td><td>WLC Neighbours: the WLC's ports to the core</td></tr>
         </tbody>
       </table></div>
       <p>Other commands in your capture set are still listed on the CLI check (OSPF, EIGRP, BGP, PIM, QoS, SPAN, environment and power) so you can see they were captured,
@@ -302,7 +310,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
           <tr><td>ISSUES</td><td>Capture Summary, Capture Audit, NEET Final Checks, HW IP Validation, CDP Changes, Devices not in Tools, EoL Devices, SPOF, Stack_Member_Summary,
             SNMP Status, Secondary Addressing, Private IP, Filtered Multi MAC Interfaces, VLAN Inconsistencies</td></tr>
           <tr><td>INVENTORY</td><td>Devices and Serials (one row per stack member and Stratix 8000 expansion module, e.g. SITE-DIST01 and SITE-DIST01-2), HW Info, Equipment (grouped by location),
-            AP Info and AP report (from the switches' CDP), PDU Info (PDU makers' MACs on switch ports), OUI</td></tr>
+            AP Info and AP report (from the WLC captures, with each AP's switch and port from the access switches' CDP), WLC Neighbours, PDU Info (PDU makers' MACs on switch ports), OUI</td></tr>
           <tr><td>CONNECTIVITY</td><td>CDP Info, CDP Host, LLDP Info, Interface Info (plus a CRC column), Interface Summary, Enhanced Interface Info, Etherchannel Summary, Trunk Info,
             Allowed VLAN Info, VLAN Pivot, Multi MAC, MAC Table, ARP Table</td></tr>
           <tr><td>ROUTING &amp; ADDRESSING</td><td>Networks, IP Info, IP Routes (static routes and their names)</td></tr>
@@ -316,11 +324,11 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
         <thead><tr><th>Sheet</th><th>Needs</th></tr></thead>
         <tbody>
           <tr><td>PTP Report, PTP Ports</td><td><code>show ptp clock</code>, <code>show ptp parent</code>, <code>show ptp port</code> in the captures. The PTP mode on Devices and Serials comes from the config.</td></tr>
-          <tr><td>AP Info (full)</td><td>WLC captures (<code>show ap summary</code>, <code>show ap config general</code>) for MAC, location, image, group and serial</td></tr>
+          <tr><td>AP Info: Switch, Switch Int, IDF, Switch Speed</td><td>The access switches' captures (their CDP sees the APs), or <code>show ap cdp neighbors</code> on the WLC</td></tr>
           <tr><td>ADV BGP Routes</td><td><code>show ip bgp neighbors &lt;peer&gt; advertised-routes</code></td></tr>
           <tr><td>FW IP, FW ARP, FW Ports</td><td>Firewall captures</td></tr>
           <tr><td>WAN Circuits, Versa Info</td><td>Versa router captures</td></tr>
-          <tr><td>WLC Neighbours</td><td>An AireOS WLC capture with <code>show cdp neighbors detail</code></td></tr>
+          <tr><td>WLC HA state</td><td><code>show redundancy</code> or <code>show chassis</code> on the WLC</td></tr>
           <tr><td>UVEx Ports</td><td>Paste your UVEx export (instructions on the sheet)</td></tr>
         </tbody>
       </table></div>
@@ -510,6 +518,9 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
     <section id="changes">
       <h2><span class="n">12</span> What's changed</h2>
       <ul class="changes">
+        <li><span class="v">1.6</span> &middot; 2 Dec 2026 &middot; <b>WLC captures</b> (9800 and AireOS): AP Info, AP report, WLC Neighbours and the WLC HA block are filled, plus extra AP columns
+          (tags, primary/secondary/tertiary controller, AP uplink, clients). WLCs count as WLCs in the Site Summary and the capture check. APs are on the DNS sheet.
+          <code>show vers</code> and <code>| include</code> filters are now recognised.</li>
         <li><span class="v">1.5</span> &middot; 2 Dec 2026 &middot; <b>Capture check</b> before the full build: devices seen in CDP/LLDP with no capture, missing configs and commands.
           The run pauses so you can add the files, re-check, continue or cancel. Command line: prompt, <code>--yes</code>, <code>--no-check</code>. Now kept on GitHub (private).</li>
         <li><span class="v">1.4</span> &middot; 2 Dec 2026 &middot; <b>DNS sheet</b>: reverse DNS, forward check and 2 x ping for every IP on the site, with the switch, port, access/trunk and VLANs each is on (opt-in; <code>--dns</code> on the command line).
@@ -525,6 +536,6 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       </ul>
     </section>
 
-    <footer>Site Book 1.5 &middot; your own tool, written fresh in Python</footer>
+    <footer>Site Book 1.6 &middot; your own tool, written fresh in Python</footer>
   </main>
 </div>

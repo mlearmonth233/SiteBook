@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from . import parsers as P
 from .capture import canonical
 from .config import is_private, network_of, parse_config
+from . import wlc as W
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAYOUT = json.load(open(os.path.join(HERE, 'neet_layout.json')))
@@ -234,6 +235,14 @@ class Ctx:
             for m in ms:
                 m['host'] = h if m['num'] == first else '%s-%d' % (h, m['num'])
             self.members[h] = ms
+        self.wlcs = [d for d in self.devices if W.is_wlc(d)]
+        # a WLC's management IP: the controller IP its APs join (when no captured switch reports it)
+        self.wlc_ip = {}
+        for d in self.wlcs:
+            ips = collections.Counter(a.get('primary') for a in W.ap_inventory(d) if re.match(r'^\d+\.\d+\.\d+\.\d+$', a.get('primary') or '')
+                                      and a.get('primary') != '0.0.0.0')
+            if ips:
+                self.wlc_ip[d.hostname] = ips.most_common(1)[0][0]
         self.mgmt = {h: self._mgmt(h) for h in self.by}
 
     # ---- facts per device
@@ -267,7 +276,7 @@ class Ctx:
         svi = next((ip for v, ip, mask, sec, desc, helper in self.svis(h) if str(v) == mv and not sec), '')
         if svi:
             return svi
-        reported = self.dev.get(h, {}).get('Mgmt IP') or ''
+        reported = self.dev.get(h, {}).get('Mgmt IP') or self.wlc_ip.get(h, '')
         own = [ip for v, ip, mask, sec, desc, helper in self.svis(h) if not sec and str(v).isdigit()]
         oob = {ip for v, ip, mask, sec, desc, helper in self.svis(h) if str(v).lower().startswith('mgmt')}
         return reported if reported and reported not in oob else (own[0] if own else reported)
@@ -321,6 +330,9 @@ class Ctx:
         return self._svn.get(str(v), '')
 
     def role(self, h):
+        d = self.by.get(h)
+        if d is not None and W.is_wlc(d):
+            return 'WLC'
         u = h.upper()
         for key, role in (('SWC', 'Core'), ('SWD', 'Distribution'), ('SWA', 'Access'), ('SWS', 'Server'), ('WLC', 'WLC'),
                           ('FWL', 'Firewall'), ('RTR', 'Router'), ('CON', 'Console')):
@@ -614,7 +626,8 @@ def hw_ip_validation(ctx, ds_rows) -> Sheet:
     r0 = len(sh.grid) + 2
     sh.grid += [[], ['WLC HA STATE - is the PRIMARY running the pair?'],
                 ['State', 'Controller', 'Unit', 'Local State', 'Peer State', 'Mode / Port', 'Detail'],
-                ['NO DATA', '', '', '', '', '', 'No WLC captures in this set - add the WLC with \'show redundancy summary\'.'], []]
+                *([r for d in ctx.wlcs for r in W.parse_ha(d)] or
+                  [['NO DATA', '', '', '', '', '', 'No WLC captures in this set - add the WLC with \'show redundancy summary\'.']]), []]
     sh.marks[r0] = 'section'
     sh.marks[r0 + 1] = 'header'
     hdr_row = len(sh.grid) + 1
@@ -706,7 +719,7 @@ def devices_and_serials(ctx) -> list:
             row = [m['host'], '', ip, pid, m.get('serial', ''), _mac_colon(m.get('mac', '')), '', '', 'No', '', '', '', '', '', '', '',
                    '', '', '', '', '', '', '', series, (m.get('version') or info.get('Version', '')) if not m.get('expansion') else '',
                    info.get('Uptime', '') if not m.get('expansion') else '',
-                   'Yes' if cfg.ip_routing else 'No', '', 'Yes' if cfg.rep else 'No',
+                   ('Yes' if cfg.ip_routing else 'No') if d.config else '', '', ('Yes' if cfg.rep else 'No') if d.config else '',
                    ptp_label or ('NTP' if cfg.ntp else 'unknown'),
                    ptp or 'NO PTP', '', '', cfg.snmp_location or info.get('SNMP location') or '', zone, reason, managed]
             p = prev.get(m['host'])
@@ -1193,22 +1206,57 @@ def cdp_host(ctx, cdp):
     return rows
 
 
+AP_EXTRA = ['Policy Tag', 'Site Tag', 'RF Tag', 'Primary Controller', 'Secondary Controller', 'Tertiary Controller', 'AP Uplink', 'Clients', 'WLC']
+
+
 def ap_sheets(ctx):
-    aps = []
-    models = collections.Counter()
-    slow = []
-    for (h, port), c in sorted(ctx.cdp_on.items()):
-        if not AP_PLATFORM.match(c.get('platform', '')):
+    """AP Info from the WLC captures, with each AP's switch and port from the switches' CDP (or the WLC's AP CDP)"""
+    # the switch side: which switch port each AP is on, by AP name (from captured switches' CDP)
+    sw_of = {}
+    for (h, port), c in ctx.cdp_on.items():
+        if AP_PLATFORM.match(c.get('platform', '')):
+            sw_of.setdefault(c['host'].upper(), (h, port, c))
+    def switch_side(name, wlc_sw='', wlc_port=''):
+        hit = sw_of.get(name.upper())
+        if hit:
+            h, port, c = hit
+        elif wlc_sw:
+            h, port, c = ctx.names_lower.get(wlc_sw.lower(), wlc_sw), wlc_port, {}
+        else:
+            return '', '', '', '', ''
+        r = next((x for x in ctx.ifs_by.get(h, []) if x['Port'] == port), {})
+        return h, port, ctx.dev.get(h, {}).get('SNMP location') or '', r.get('Speed', ''), r.get('Duplex', '')
+    aps, models, slow = [], collections.Counter(), []
+    seen = set()
+    for d in ctx.wlcs:
+        for a in W.ap_inventory(d):
+            if a['name'].upper() in seen:
+                continue
+            seen.add(a['name'].upper())
+            sw, port, idf, sw_speed, sw_duplex = switch_side(a['name'], a.get('cdp_switch', ''), a.get('cdp_port', ''))
+            aps.append([a['name'], a.get('mac', ''), a.get('ip', ''), a.get('location', ''), a.get('version', ''), a.get('image', ''),
+                        a.get('model', ''), '', sw, port, idf, a.get('ap_speed', ''), '', '', a.get('serial', ''),
+                        a.get('ip_config', ''), a.get('static_ip', ''), sw_speed, sw_duplex,
+                        a.get('group', ''), a.get('site_tag', ''), a.get('rf_tag', ''), a.get('primary', ''), a.get('secondary', ''),
+                        a.get('tertiary', ''), ('%s %s %s' % (a.get('ap_status', ''), a.get('ap_speed', ''), a.get('ap_duplex', ''))).strip(),
+                        a.get('clients', 0), a.get('wlc', '')])
+    # APs the switches see that no captured WLC lists
+    for name, (h, port, c) in sorted(sw_of.items()):
+        if name in seen:
             continue
         r = next((x for x in ctx.ifs_by.get(h, []) if x['Port'] == port), {})
         ver = re.search(r'Version\s+([\w.()-]+)', c.get('version', '') or '')
         aps.append([c['host'], '', c.get('ip', ''), '', ver.group(1).rstrip(',') if ver else '', '', c['platform'], '', h, port,
-                    ctx.dev.get(h, {}).get('SNMP location') or '', '', '', '', '', '', '', r.get('Speed', ''), r.get('Duplex', '')])
-        models[c['platform']] += 1
-        if str(r.get('Speed', '')).endswith('100'):
-            slow.append([c['host'], h, port, r.get('Speed', '')])
+                    ctx.dev.get(h, {}).get('SNMP location') or '', '', '', '', '', '', '', r.get('Speed', ''), r.get('Duplex', '')] + [''] * 8 + ['(switch CDP only)'])
+    for a in aps:
+        models[a[6]] += 1
+        speed100 = str(a[17]).endswith('100') or str(a[11]) == '100'
+        if speed100:
+            slow.append([a[0], a[8], a[9], a[17] or ('AP %s Mbps' % a[11])])
+    src = ('From %s (WLC)%s.' % (', '.join(d.hostname for d in ctx.wlcs), ' and the switches\' CDP' if sw_of else '')) if ctx.wlcs \
+        else 'From the switches\' CDP neighbours (no WLC data in this capture set).'
     rep = Sheet('AP report', widths=SPEC['AP report']['widths'])
-    rep.grid = [['AP Report'], ['From the switches\' CDP neighbours (no WLC data in this capture set).'],
+    rep.grid = [['AP Report'], [src],
                 ['Table 1: AP (MAC-style) Count'], ['Rule', 'Count'],
                 ["Cisco AP Name starts with 'AP' AND does NOT contain 'WAP'", sum(1 for a in aps if a[0].upper().startswith('AP') and 'WAP' not in a[0].upper())],
                 [], [], ['Table 2: APs Running at 100'], ['Count', len(slow)], [], ['Cisco AP Name', 'Switch', 'Switch Int', 'Switch Speed']] + slow
@@ -1220,6 +1268,16 @@ def ap_sheets(ctx):
     rep.marks[r3 + 1] = 'header'
     rep.autofilter = False
     return aps, rep
+
+
+def wlc_neighbours(ctx):
+    rows = []
+    for d in ctx.wlcs:
+        for r in P.ntc(d, 'show cdp neighbors detail'):
+            rows.append([d.hostname, P.short_if(r.get('local_interface', '')), P.neighbour_name(r.get('neighbor_name') or r.get('chassis_id', '')),
+                         P.short_if(r.get('neighbor_interface', '')), r.get('mgmt_address') or r.get('interface_ip') or '', _plat(r.get('platform', '')),
+                         ', '.join(os.path.basename(f) for f in d.files)])
+    return rows
 
 
 def pdu_info(ctx):
@@ -1482,9 +1540,14 @@ def site_summary(ctx, built, ds_rows, kpi) -> Sheet:
     return sh
 
 
+NON_SWITCH = ('WLC', 'Firewall', 'Router', 'Console')
+
+
 def kpis(ctx, built, ds_rows, mac_rows, arp_rows):
     logical = len(ctx.devices)
     phys = len(ds_rows)
+    sw_logical = sum(1 for d in ctx.devices if ctx.role(d.hostname) not in NON_SWITCH)
+    sw_phys = sum(len(ctx.members[d.hostname]) for d in ctx.devices if ctx.role(d.hostname) not in NON_SWITCH)
     roles = collections.Counter()
     roles_l = collections.Counter()
     zone_p = collections.Counter()
@@ -1495,8 +1558,9 @@ def kpis(ctx, built, ds_rows, mac_rows, arp_rows):
         n = len(ctx.members[d.hostname])
         roles[r] += n
         roles_l[r] += 1
-        zone_p[z] += n
-        zone_l[z] += 1
+        if r not in NON_SWITCH:
+            zone_p[z] += n
+            zone_l[z] += 1
     aps = built['AP Info'].rows
     pdus = {r[4] for r in built['PDU Info'].rows if len(r) > 4 and r[4]}
     net_ouis = ('Cisco', 'Rockwell', 'Juniper', 'Arista', 'Hewlett', 'Aruba', 'Fortinet')
@@ -1516,16 +1580,16 @@ def kpis(ctx, built, ds_rows, mac_rows, arp_rows):
     snmp = built['SNMP Status'].rows
     rows = [
         ('Managed infrastructure devices', phys, 'Switching + WLC + Firewall + Console in the captures. APs and PDUs are reported separately.'),
-        ('Managed switching hardware', phys, 'Physical switch members/chassis, including stack members.'),
-        ('Logical switch groups / stacks', logical, 'Stack members deduped to their base hostname.'),
+        ('Managed switching hardware', sw_phys, 'Physical switch members/chassis, including stack members.'),
+        ('Logical switch groups / stacks', sw_logical, 'Stack members deduped to their base hostname.'),
         ('Core switching', roles['Core'], 'Hostname SWC###.'),
         ('Distribution switching', roles['Distribution'], 'Hostname SWD###.'),
         ('Access switching', roles['Access'], 'Hostname SWA###.'),
         ('Server switching', roles['Server'], 'Hostname SWS###.'),
         ('IT switch hardware', zone_p['IT'], 'IT-owned switch hardware (standard IT hostname).'),
         ('OT switch hardware', zone_p['OT'], 'OT-owned switch hardware (everything else).'),
-        ('Wireless controllers', 0, 'No WLC captures in this set.'),
-        ('Access points', len(aps), 'From the switches\' CDP neighbours.'),
+        ('Wireless controllers', roles['WLC'], 'WLC role/hostname/PID (9800, AireOS).' if roles['WLC'] else 'No WLC captures in this set.'),
+        ('Access points', len(aps), 'From the WLC captures and the switches\' CDP neighbours.'),
         ('Firewalls', 0, 'No firewall captures in this set.'),
         ('Console / OOB devices', roles['Console'], 'CON### hostname.'),
         ('PDUs', len(pdus), 'MACs from PDU vendors (APC, Raritan, Eaton, Vertiv...) seen on switch ports.'),
@@ -1545,7 +1609,7 @@ def kpis(ctx, built, ds_rows, mac_rows, arp_rows):
     ]
     role_rows = [
         ('Managed infrastructure', phys, logical, 'Devices and Serials (physical) vs captured devices (logical).'),
-        ('Managed switching', phys, logical, 'All switch hardware vs logical switch groups.'),
+        ('Managed switching', sw_phys, sw_logical, 'All switch hardware vs logical switch groups.'),
         ('Core switching', roles['Core'], roles_l['Core'], 'SWC/core switching.'),
         ('Distribution switching', roles['Distribution'], roles_l['Distribution'], 'SWD/distribution switching.'),
         ('Access switching', roles['Access'], roles_l['Access'], 'SWA/access switching; logical count dedupes stack members.'),
@@ -1553,14 +1617,14 @@ def kpis(ctx, built, ds_rows, mac_rows, arp_rows):
         ('Other / non-standard names', roles['Other'], roles_l['Other'], 'Hostnames outside the SWC/SWD/SWA/SWS standard.'),
         ('IT switch hardware', zone_p['IT'], zone_l['IT'], 'Standard IT hostnames.'),
         ('OT switch hardware', zone_p['OT'], zone_l['OT'], 'Everything else.'),
-        ('Wireless controllers', 0, 0, 'No WLC captures.'),
+        ('Wireless controllers', roles['WLC'], roles_l['WLC'], 'WLC/controllers.'),
         ('Firewalls / Security', 0, 0, 'No firewall captures.'),
         ('Console / OOB', roles['Console'], roles_l['Console'], 'CON### hostname.'),
         ('Access points', len(aps), len(aps), 'From CDP.'),
     ]
-    wf = {'Managed Infrastructure Devices': phys, 'Managed Switching Hardware': phys, 'Logical Switch Groups': logical,
+    wf = {'Managed Infrastructure Devices': phys, 'Managed Switching Hardware': sw_phys, 'Logical Switch Groups': sw_logical,
           'Core Switches': roles['Core'], 'Distribution Switches': roles['Distribution'], 'Access Switches': roles['Access'],
-          'Server Switches': roles['Server'], 'WLC': 0, 'Access Points': len(aps), 'IT Switches': zone_p['IT'], 'OT Switches': zone_p['OT'],
+          'Server Switches': roles['Server'], 'WLC': roles['WLC'], 'Access Points': len(aps), 'IT Switches': zone_p['IT'], 'OT Switches': zone_p['OT'],
           'Firewalls': 0, 'Console Devices': roles['Console'], 'PDUs': len(pdus), 'Observed Endpoint MACs': len(macs),
           'Observed Endpoint IPs': len(ips), 'L2 Only Devices': len(macs - l3), 'L3 Devices': len(l3), 'Subnets In Use': len(nets),
           'IT Subnets': it, 'OT Subnets': ot, 'Advertised Networks': 0, 'RFC1918 Subnets': rfc, 'Distinct /16 Buckets': len(buckets),
@@ -1641,8 +1705,12 @@ def build_book(devices, T, site='', source='', captured='', settings=None, previ
         eg, em = equipment(ctx, ds_rows)
         eq = Sheet('Equipment', grid=eg, header_row=1, marks=em, widths=SPEC['Equipment']['widths'], freeze='A2')
         built['Equipment'] = eq
-        apsh = _sheet('AP Info', aps)
-        apsh.note = 'Filled from the switches\' CDP neighbours. MAC, location, image, group and serial need the WLC captures (show ap summary, show ap config general).'
+        apsh = _sheet('AP Info', aps, headers=SPEC['AP Info']['headers'] + AP_EXTRA)
+        if not ctx.wlcs:
+            apsh.note = ('Filled from the switches\' CDP neighbours. MAC, location, image, group and serial need the WLC captures '
+                         '(show ap config general, show ap summary).')
+        elif not any(r[8] for r in aps):
+            apsh.note = ("Switch / Switch Int / IDF need the access switches' captures or 'show ap cdp neighbors' on the WLC.")
         built['AP Info'] = apsh
         built['AP report'] = ap_rep
         built['PDU Info'] = _sheet('PDU Info', pdu_info(ctx))
@@ -1685,7 +1753,9 @@ def build_book(devices, T, site='', source='', captured='', settings=None, previ
         built['zz_Capture_Have'] = capture_have(ctx)
         built['Uplink Info'] = _sheet('Uplink Info', uplink_info(ctx, trunk_rows, cdp))
         built['Stack Links'] = _sheet('Stack Links', stack_links(ctx))
-        built['WLC Neighbours'] = _placeholder('WLC Neighbours', "Needs an AireOS WLC capture with 'show cdp neighbors detail'.")
+        wn = wlc_neighbours(ctx)
+        built['WLC Neighbours'] = _sheet('WLC Neighbours', wn) if wn else _placeholder(
+            'WLC Neighbours', "Needs a WLC capture with 'show cdp neighbors detail'.")
         built['FW Ports'] = _placeholder('FW Ports', 'Needs the firewall captures.')
         built['Device Replacement Map'] = _copy_static('Device Replacement Map', [[], ['INSTRUCTIONS'],
             ['Purpose:', 'Maps old/source devices to new/target switches for interface migration.'],

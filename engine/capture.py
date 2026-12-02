@@ -200,7 +200,8 @@ def read_folder(folder: str) -> tuple[list[Device], list[str]]:
 # command names: the abbreviations engineers type -> one canonical name
 # ---------------------------------------------------------------------------------------------------------------
 _WORDS = [
-    ('sh', 'show'), ('ver', 'version'), ('int', 'interfaces'), ('inter', 'interfaces'), ('interface', 'interfaces'),
+    ('sh', 'show'), ('ver', 'version'), ('vers', 'version'), ('versi', 'version'), ('versio', 'version'),
+    ('conf', 'config'), ('gen', 'general'), ('redun', 'redundancy'), ('redund', 'redundancy'), ('int', 'interfaces'), ('inter', 'interfaces'), ('interface', 'interfaces'),
     ('nei', 'neighbors'), ('neigh', 'neighbors'), ('neighbor', 'neighbors'), ('summ', 'summary'), ('sum', 'summary'),
     ('brief', 'brief'), ('mac-address', 'mac address-table'), ('address', 'address-table'), ('inv', 'inventory'),
     ('env', 'environment'), ('stat', 'status'), ('det', 'detail'), ('run', 'running-config'),
@@ -210,6 +211,7 @@ _MAP = dict(_WORDS)
 
 
 def canonical(cmd: str) -> str:
+    cmd = cmd.split('|')[0]                       # 'sh ap config general | i MAC|IP' reads as 'show ap config general'
     words = cmd.strip().lower().split()
     out = []
     for i, w in enumerate(words):
