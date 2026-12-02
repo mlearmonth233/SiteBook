@@ -31,7 +31,8 @@
     {% if pc.failed %}{{ pc.failed|length }} with commands the collector failed on.{% endif %}
     {% if pc.short %}{{ pc.short|length }} missing key commands.{% endif %}</p>
   <p class="hint">Missing devices leave gaps: their ports, VLANs, trunks and MACs won't be in the book, and links to them show from one end only.
-     Phones, APs and end devices are not counted.</p>
+     {% if pc.ignored %}Ignored, as they never have captures: {% for k, n in pc.ignored.items() %}{{ n }} {{ k }}{{ 's' if n != 1 and k != 'name matches the ignore list' }}{{ ', ' if not loop.last }}{% endfor %}
+     (<a href="{{ url_for('settings') }}">ignore list on Settings</a>).{% else %}Access points, hosts and phones are not counted.{% endif %}</p>
 
   {% if pc.missing %}
   <h3>Seen in CDP / LLDP, not captured</h3>

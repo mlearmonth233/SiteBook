@@ -32,7 +32,9 @@ def main():
     for n in notes:
         print('  note:', n)
     if not a.no_check:
-        pc = precheck(devices)
+        pc = precheck(devices, (settings or {}).get('check_ignore', r'WAP|HOST\d|SRV|ESX'))
+        if pc.get('ignored'):
+            print('  ignored: ' + ', '.join('%d %s' % (n, k) for k, n in pc['ignored'].items()))
         print('Capture check: %d devices captured' % pc['devices'])
         for m in pc['missing']:
             print('  MISSING  %-34s %-16s %-28s seen on %s' % (m['name'], m['ip'], m['platform'][:28], ', '.join(m['seen_on'][:3])))

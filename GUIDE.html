@@ -128,7 +128,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       <h1>Site Book: Cisco captures to an IT/OT Sitebook and a Visio diagram</h1>
       <p class="lede">Point it at a folder of device captures and it builds the IT/OT Sitebook in the same layout as the NEET toolset's:
         the same 60 sheets, in the same order, with the same columns. It also builds a Visio topology. You get CLI check, Links, STP and Site VLANs as extras at the end.</p>
-      <div class="meta"><span>Version 1.6</span><span>Updated 2 Dec 2026</span><span>Runs on your Mac only</span></div>
+      <div class="meta"><span>Version 1.7</span><span>Updated 2 Dec 2026</span><span>Runs on your Mac only</span></div>
     </header>
 
     <section id="what">
@@ -197,7 +197,15 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
               In Finder, select the folder and press <kbd>Option</kbd>+<kbd>Cmd</kbd>+<kbd>C</kbd> to copy its path.</li>
           </ul></div></li>
         <li><div><b>Leave "Capture check" ticked</b>Before the full build, it checks that every switch, router, WLC and firewall the captured devices see in CDP/LLDP has a capture of its own.
-          It also flags devices with no running config, failed commands or missing key commands. Phones, APs and end devices are left out. The check takes about a second.
+          It also flags devices with no running config, failed commands or missing key commands. The check takes about a second.
+          It ignores devices that never have a capture of their own:
+          <ul>
+            <li><b>access points:</b> AP platforms, AP software in LLDP, Trans-Bridge-only devices, names with <code>WAP</code></li>
+            <li><b>hosts and servers:</b> CDP "Host" without Switch/Router, VMware/ESXi/Linux/Windows platforms</li>
+            <li><b>phones</b></li>
+            <li><b>names on the ignore list</b> in Settings (default <code>WAP|HOST\d|SRV|ESX</code>)</li>
+          </ul>
+          The review screen says how many it ignored. The same rules apply to Capture Audit, Capture Summary and Devices not in Tools.
           If everything is there, the build just carries on. If not, the run pauses on a <b>Check the captures</b> screen that lists each missing device (name, IP, platform, which switch and port sees it)
           and gives you four choices:
           <ul>
@@ -241,6 +249,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
           <tr><td>Management VLAN</td><td><code>3899</code></td><td>HW IP Validation: an OT switch with an SVI in this VLAN is OK or FIXED (its IP becomes the one on Devices and Serials); one without it is FAIL, "not yet migrated".</td></tr>
           <tr><td>Parking VLAN</td><td><code>990</code></td><td>The "In 990" / "VLAN 990" columns (Interface Summary, Stack_Member_Summary, NETDIA Int Status).</td></tr>
           <tr><td>IT hostname pattern</td><td><code>^[A-Z]{5}P\d\d</code></td><td>IT vs OT on Devices and Serials, Networks, Zone Check and the Site Summary. ABCDEP01... is IT; everything else is OT, with the reason taken from the management subnet.</td></tr>
+          <tr><td>Capture check ignore list</td><td><code>WAP|HOST\d|SRV|ESX</code></td><td>Neighbour names the capture check never expects a capture for (on top of APs, hosts and phones, which are always ignored).</td></tr>
           <tr><td>Counter Unused minimum uptime</td><td>28 days</td><td>Stack_Member_Summary: not-connected access ports with zero packets count as unused only once the switch has been up this long. Counters on a switch that has just rebooted mean nothing.</td></tr>
           <tr><td>End-of-life PIDs</td><td>1783-MS06T, 1783-MS10T, 1783-MX08T, WS-C3850-24XS-S</td><td>EoL Devices. A starting list; add PIDs one per line.</td></tr>
         </tbody>
@@ -518,6 +527,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
     <section id="changes">
       <h2><span class="n">12</span> What's changed</h2>
       <ul class="changes">
+        <li><span class="v">1.7</span> &middot; 2 Dec 2026 &middot; The capture check ignores hosts/servers, WAPs and phones, plus an ignore list on Settings. Fixed: a Nexus advertising "phone" capability was treated as a phone.</li>
         <li><span class="v">1.6</span> &middot; 2 Dec 2026 &middot; <b>WLC captures</b> (9800 and AireOS): AP Info, AP report, WLC Neighbours and the WLC HA block are filled, plus extra AP columns
           (tags, primary/secondary/tertiary controller, AP uplink, clients). WLCs count as WLCs in the Site Summary and the capture check. APs are on the DNS sheet.
           <code>show vers</code> and <code>| include</code> filters are now recognised.</li>
@@ -536,6 +546,6 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       </ul>
     </section>
 
-    <footer>Site Book 1.6 &middot; your own tool, written fresh in Python</footer>
+    <footer>Site Book 1.7 &middot; your own tool, written fresh in Python</footer>
   </main>
 </div>

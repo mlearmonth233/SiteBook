@@ -20,6 +20,7 @@ from . import parsers as P
 from .capture import canonical
 from .config import is_private, network_of, parse_config
 from . import wlc as W
+from .precheck import ignored, DEFAULT_IGNORE
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAYOUT = json.load(open(os.path.join(HERE, 'neet_layout.json')))
@@ -35,6 +36,7 @@ DEFAULTS = {
     'unused_min_days': 28,           # Counter Unused: only count zero-counter ports once the switch has been up this long
     'ping_workers': 64,              # DNS sheet: lookups / pings at a time
     'ping_timeout_ms': 1000,         # DNS sheet: wait per ping
+    'check_ignore': r'WAP|HOST\d|SRV|ESX',   # capture check: neighbour names never expected to have a capture
     'eol_pids': ['1783-MS06T', '1783-MS10T', '1783-MX08T', 'WS-C3850-24XS-S'],   # starting list; edit in Settings
 }
 
@@ -453,6 +455,10 @@ def capture_audit(ctx) -> Sheet:
     return sh
 
 
+def self_pattern(ctx):
+    return ctx.S.get('check_ignore', DEFAULT_IGNORE)
+
+
 def not_captured(ctx) -> dict:
     """Network neighbours (switches / routers, not APs or phones) that nobody captured. Worked out once per build."""
     if getattr(ctx, '_nc', None) is not None:
@@ -464,7 +470,7 @@ def not_captured(ctx) -> dict:
             continue
         caps = (n.get('Capabilities') or '')
         plat = _plat(n.get('Platform') or '')
-        if AP_PLATFORM.match(plat) or 'Phone' in caps or re.search(r'\bP\b', caps):
+        if ignored(name, plat, caps, plat, self_pattern(ctx)):
             continue
         if not re.search(r'Switch|Router|\bB\b|\bR\b', caps) and not re.match(r'(WS-|C9|N\dK|1783-|IE-|MS\d)', plat):
             continue

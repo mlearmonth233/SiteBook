@@ -16,6 +16,8 @@
       <input name="unused_min_days" value="{{ s.unused_min_days }}" inputmode="numeric"></label>
     <label>End-of-life PIDs <span class="hint">one per line; devices with these PIDs go on EoL Devices</span>
       <textarea name="eol_pids" rows="6">{{ s.eol_pids|join('\n') }}</textarea></label>
+    <label>Capture check: ignore neighbour names matching <span class="hint">regular expression; access points, hosts/servers and phones are always ignored</span>
+      <input name="check_ignore" value="{{ s.check_ignore }}"></label>
     <label>DNS sheet: lookups / pings at a time <span class="hint">1-256</span>
       <input name="ping_workers" value="{{ s.ping_workers }}" inputmode="numeric"></label>
     <label>DNS sheet: wait per ping, ms <span class="hint">200-5000</span>

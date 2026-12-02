@@ -37,7 +37,7 @@ from engine.precheck import precheck, merge_devices
 from engine.neet_writer import write_book
 from engine.previous import read_previous    # noqa: E402
 
-VERSION = '1.5'
+VERSION = '1.7'
 DATA = os.environ.get('SITEBOOK_DATA', os.path.join(HERE, 'data'))
 RUNS = os.path.join(DATA, 'runs')
 MAX_UPLOAD = 1024 * 1024 * 1024           # 1 GB zip
@@ -164,6 +164,7 @@ def settings():
     if request.method == 'POST':
         f = request.form
         try:
+            re.compile(f.get('check_ignore', '') or 'x')
             re.compile(f.get('it_host_pattern', ''))
         except re.error as e:
             flash('The IT hostname pattern is not a valid regular expression: %s' % e, 'error')
@@ -173,6 +174,7 @@ def settings():
                'it_host_pattern': f.get('it_host_pattern', '').strip() or NEET_DEFAULTS['it_host_pattern'],
                'unused_min_days': int(re.sub(r'\D', '', f.get('unused_min_days', '')) or NEET_DEFAULTS['unused_min_days']),
                'eol_pids': sorted({p.strip() for p in re.split(r'[\s,]+', f.get('eol_pids', '')) if p.strip()}),
+               'check_ignore': f.get('check_ignore', '').strip(),
                'ping_workers': min(256, max(1, int(re.sub(r'\D', '', f.get('ping_workers', '')) or 64))),
                'ping_timeout_ms': min(5000, max(200, int(re.sub(r'\D', '', f.get('ping_timeout_ms', '')) or 1000)))}
         with open(os.path.join(DATA, 'settings.json'), 'w') as fh:
@@ -437,7 +439,7 @@ def _work(rid: str) -> None:
             raise ValueError('No device captures found in %s.' % meta['source'])
         if meta.get('check') and not meta.get('checked_ok'):
             prog('Checking every device seen in CDP/LLDP has a capture', 1.5)
-            pc = precheck(devices)
+            pc = precheck(devices, load_settings().get('check_ignore', ''))
             pc['notes'] = notes
             pc['checked'] = dt.datetime.now().isoformat(timespec='seconds')
             meta['precheck'] = pc

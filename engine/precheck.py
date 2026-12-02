@@ -20,17 +20,46 @@ _AP = re.compile(r'^(cisco\s+)?(AIR-|C91\d\d|CW91\d\d|C9\d{3}AX|MR\d)', re.I)
 _NET_PLATFORM = re.compile(r'^(cisco\s+)?(WS-|C9[2-8]|C3\d|C2\d|C1\d|N\dK|N\d|IE-|1783-|ISR|ASR|MS\d|MX\d|CW9800|AIR-CT|FortiGate|FGT|PA-|VEP)', re.I)
 
 
+DEFAULT_IGNORE = r'WAP|HOST\d|SRV|ESX'
+_HOSTISH = re.compile(r'VMware|ESXi?\b|Linux|Windows|Microsoft|Ubuntu|Red ?Hat|server|NetApp|Hyper-V|Synology|Dell|HPE? ProLiant', re.I)
+_APISH = re.compile(r'AP Software|Access Point|Cisco AP|AIR-AP|Aironet|Meraki MR|Catalyst 91\d\d|C91\d\d|CW91\d\d|WAP\d', re.I)
+
+
+def ignored(name: str, platform: str, caps: str, desc: str = '', pattern: str = DEFAULT_IGNORE) -> str:
+    """why a neighbour is not expected to have a capture ('' when it is): access points, hosts / servers, phones, your name pattern"""
+    caps = caps or ''
+    netcaps = re.search(r'Switch|Router', caps) or re.search(r'(^|[ ,])(B|R)($|[ ,])', caps)
+    if _AP.match(platform or '') or _APISH.search(platform or '') or _APISH.search(desc or '') or re.search(r'\bWAP\d', name or '', re.I):
+        return 'access point'
+    if 'Trans-Bridge' in caps and not re.search(r'Switch', caps):
+        return 'access point'
+    if re.search(r'\bHost\b', caps) and not netcaps:
+        return 'host'
+    if _HOSTISH.search(platform or '') or _HOSTISH.search(desc or ''):
+        return 'host'
+    if re.search(r'phone', caps, re.I) and not netcaps:
+        return 'phone'
+    if pattern:
+        try:
+            if re.search(pattern, name or '', re.I):
+                return 'name matches the ignore list'
+        except re.error:
+            pass
+    return ''
+
+
 def _network_device(platform: str, caps: str) -> bool:
-    if _AP.match(platform or '') or re.search(r'phone', caps or '', re.I):
+    if _AP.match(platform or ''):
         return False
     if re.search(r'Switch|Router', caps or '') or re.search(r'(^|[ ,])(B|R)($|[ ,])', caps or ''):
         return True
     return bool(_NET_PLATFORM.match(platform or ''))
 
 
-def precheck(devices) -> dict:
+def precheck(devices, ignore_pattern: str = DEFAULT_IGNORE) -> dict:
     names = {d.hostname.lower() for d in devices}
     missing: dict[str, dict] = {}
+    skipped = {}
     for d in devices:
         rows = [('CDP', r.get('neighbor_name') or r.get('chassis_id', ''), r.get('mgmt_address') or r.get('interface_ip') or '',
                  r.get('platform', ''), r.get('capabilities', ''), r.get('local_interface', ''))
@@ -41,6 +70,10 @@ def precheck(devices) -> dict:
         for proto, raw, ip, plat, caps, lp in rows:
             name = P.neighbour_name(raw)
             if not name or name.lower() in names:
+                continue
+            why = ignored(name, plat if proto == 'CDP' else '', caps, plat if proto == 'LLDP' else '', ignore_pattern)
+            if why:
+                skipped[name] = why
                 continue
             plat_short = re.sub(r'^cisco\s+', '', plat or '', flags=re.I)
             if not _network_device(plat_short if proto == 'CDP' else '', caps) and not (proto == 'LLDP' and re.search(r'Cisco IOS|NX-OS|Cisco', plat or '')):
@@ -87,7 +120,11 @@ def precheck(devices) -> dict:
     for e in sorted(missing.values(), key=lambda e: (e['name'].upper(), e['ip'])):
         out_missing.append({'name': e['name'], 'ip': e['ip'], 'platform': e['platform'], 'via': ' + '.join(sorted(e['via'])),
                             'seen_on': e['seen_on'][:6], 'seen_count': len(e['seen_on'])})
+    kinds = {}
+    for n, why in skipped.items():
+        kinds[why] = kinds.get(why, 0) + 1
     return {'devices': len(devices), 'missing': out_missing, 'no_config': no_config, 'failed': failed, 'short': short,
+            'ignored': kinds,
             'problems': len(out_missing) + len(no_config) + len(failed) + len(short)}
 
 
