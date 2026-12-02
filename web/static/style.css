@@ -121,3 +121,12 @@ textarea { display: block; width: 100%; margin-top: 5px; padding: 9px 11px; bord
 .tabs { max-height: 180px; overflow: auto; }
 label.check { display: flex; gap: 10px; align-items: center; font-weight: 600; }
 label.check input { width: auto; margin: 0; }
+.pill.review { background: var(--warn); color: var(--warn-ink); }
+.warn-ink { color: var(--warn-ink); }
+.card.review { border-color: var(--warn-ink); }
+.tablewrap.short { max-height: 380px; margin-bottom: 8px; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 20px 0 8px; }
+.choice-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; background: var(--bg); display: flex; flex-direction: column; gap: 6px; }
+.choice-card h3 { margin: 0; }
+.choice-card button { align-self: flex-start; margin-top: auto; }
+.choice-card label { margin: 0; }

@@ -26,6 +26,12 @@ Options:
 - `--port 8090`: use another port
 - `--no-browser`: don't open the browser
 
+## Capture check
+
+Before building, every switch/router/WLC/firewall seen in CDP/LLDP is checked for a capture. If any are missing,
+the run pauses: add the files, re-check, continue anyway, or cancel. Untick it on the New page, or use `--yes` / `--no-check`
+on the command line.
+
 ## Without the browser
 
     python3 sitebook_cli.py "/path/to/captures" --site "Site 1234 Plant"

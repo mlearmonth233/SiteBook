@@ -28,6 +28,13 @@
   </fieldset>
 
   <fieldset>
+    <legend>Capture check</legend>
+    <input type="hidden" name="check" value="0">
+    <label class="check"><input type="checkbox" name="check" value="1" checked> Check every device seen in CDP/LLDP has a capture before building</label>
+    <p class="hint">Takes a second. If switches, routers or controllers are missing, or captures are short, you choose: add the files, re-check, or continue.</p>
+  </fieldset>
+
+  <fieldset>
     <legend>DNS sheet (optional)</legend>
     <label class="check"><input type="checkbox" name="dns" value="1"> DNS lookup and 2 x ping for every IP on the site</label>
     <p class="hint">Reverse DNS, a forward check and two pings for each address in the ARP tables, switch SVIs and CDP, with the switch, port,

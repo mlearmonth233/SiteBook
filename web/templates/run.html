@@ -21,6 +21,65 @@
   <div class="bar"><div class="fill" data-pct="{{ run.pct or 0 }}"></div></div>
   <div class="progfoot"><span class="step">{{ run.step }}</span><span class="elapsed"></span></div>
 </section>
+{% elif run.state == 'review' %}
+{% set pc = run.precheck %}
+<section class="card review">
+  <h2>Check the captures before building</h2>
+  <p><b>{{ pc.devices }}</b> devices captured.
+    {% if pc.missing %}<b class="warn-ink">{{ pc.missing|length }}</b> network device(s) seen in CDP/LLDP have <b>no capture file</b>.{% endif %}
+    {% if pc.no_config %}{{ pc.no_config|length }} without a running config.{% endif %}
+    {% if pc.failed %}{{ pc.failed|length }} with commands the collector failed on.{% endif %}
+    {% if pc.short %}{{ pc.short|length }} missing key commands.{% endif %}</p>
+  <p class="hint">Missing devices leave gaps: their ports, VLANs, trunks and MACs won't be in the book, and links to them show from one end only.
+     Phones, APs and end devices are not counted.</p>
+
+  {% if pc.missing %}
+  <h3>Seen in CDP / LLDP, not captured</h3>
+  <div class="tablewrap short"><table class="grid">
+    <thead><tr><th>Device</th><th>IP</th><th>Platform</th><th>Seen via</th><th>Seen on</th></tr></thead>
+    <tbody>{% for m in pc.missing %}
+      <tr><td><b>{{ m.name }}</b></td><td>{{ m.ip }}</td><td>{{ m.platform }}</td><td>{{ m.via }}</td>
+          <td>{{ m.seen_on|join(', ') }}{% if m.seen_count > m.seen_on|length %} (+{{ m.seen_count - m.seen_on|length }}){% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if pc.no_config %}<h3>No running config</h3><p>{{ pc.no_config|join(', ') }}</p>{% endif %}
+  {% if pc.failed %}<h3>Commands the collector failed on</h3>
+    <ul class="tight">{% for h, c in pc.failed.items() %}<li><b>{{ h }}</b>: {{ c|join(', ') }}</li>{% endfor %}</ul>{% endif %}
+  {% if pc.short %}<h3>Key commands not in the capture</h3>
+    <ul class="tight">{% for h, c in pc.short.items() %}<li><b>{{ h }}</b>: {{ c|join(', ') }}</li>{% endfor %}</ul>{% endif %}
+
+  <div class="choices">
+    <form method="post" action="{{ url_for('review_run', rid=run.id) }}" enctype="multipart/form-data" class="choice-card">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add">
+      <h3>Fix: add the missing files</h3>
+      <p class="hint">Pick the extra capture files (or a zip of them). They are added to this run and everything is checked again.</p>
+      <label class="sub">Files or a folder <input type="file" name="files" multiple></label>
+      <label class="sub">or a zip <input type="file" name="zip" accept=".zip,application/zip"></label>
+      <button class="primary" type="submit">Add and re-check</button>
+    </form>
+    <form method="post" action="{{ url_for('review_run', rid=run.id) }}" class="choice-card">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="recheck">
+      <h3>Fix: I've added them to the folder</h3>
+      <p class="hint">{% if run.input and run.input.startswith('/') and 'uploaded' not in run.input %}Copy the new captures into <code>{{ run.input }}</code>, then re-check.
+        {% else %}For a folder path on this Mac: copy the new files in, then re-check.{% endif %}</p>
+      <button type="submit">Re-check</button>
+    </form>
+    <form method="post" action="{{ url_for('review_run', rid=run.id) }}" class="choice-card">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="continue">
+      <h3>Continue anyway</h3>
+      <p class="hint">Build the full site book with what's here. The missing devices are still listed on Capture Audit and Devices not in Tools.</p>
+      <button type="submit">Continue with the full site book</button>
+    </form>
+    <form method="post" action="{{ url_for('review_run', rid=run.id) }}" class="choice-card confirm" data-confirm="Cancel this run? Nothing will be built.">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cancel">
+      <h3>Cancel</h3>
+      <p class="hint">Stop here; nothing is built or kept.</p>
+      <button class="link danger" type="submit">Cancel this run</button>
+    </form>
+  </div>
+  <p class="sub">Checked {{ pc.checked|replace('T', ' ') }}</p>
+</section>
 {% elif run.state == 'failed' %}
 <section class="card error">
   <h2>It stopped</h2>

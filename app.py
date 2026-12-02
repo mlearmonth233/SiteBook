@@ -33,10 +33,11 @@ from engine.sitebook import build, write_xlsx
 from engine.visio import write_vsdx
 from engine.neet import build_book, set_dns, DEFAULTS as NEET_DEFAULTS
 from engine.netcheck import collect_ips, run_checks, ping_available
+from engine.precheck import precheck, merge_devices
 from engine.neet_writer import write_book
 from engine.previous import read_previous    # noqa: E402
 
-VERSION = '1.4'
+VERSION = '1.5'
 DATA = os.environ.get('SITEBOOK_DATA', os.path.join(HERE, 'data'))
 RUNS = os.path.join(DATA, 'runs')
 MAX_UPLOAD = 1024 * 1024 * 1024           # 1 GB zip
@@ -225,6 +226,34 @@ def _safe_unzip(zpath: str, dest: str) -> None:
                 shutil.copyfileobj(src, out)
 
 
+def _save_upload(src, up, picked):
+    """a zip or a browser folder pick, saved under src; returns (folder, description)"""
+    if up and up.filename:
+        if not up.filename.lower().endswith('.zip'):
+            raise ValueError('Upload a .zip of the capture folder.')
+        os.makedirs(src, exist_ok=True)
+        zp = src + '.zip'
+        up.save(zp)
+        _safe_unzip(zp, src)
+        os.remove(zp)
+        return src, up.filename
+    root = os.path.realpath(src)
+    n = 0
+    for f in picked[:MAX_FILES]:
+        rel = f.filename.replace('\\', '/').lstrip('/')
+        if os.path.basename(rel).startswith('.'):
+            continue
+        target = os.path.realpath(os.path.join(src, rel))
+        if not target.startswith(root + os.sep):
+            raise ValueError('A file name points outside the folder: %s' % f.filename)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        f.save(target)
+        n += 1
+    if not n:
+        raise ValueError('No files were chosen.')
+    return src, picked[0].filename.replace('\\', '/').split('/')[0] + ' (%d files)' % len(picked)
+
+
 @app.route('/new', methods=['GET', 'POST'])
 def new_run():
     if request.method == 'GET':
@@ -236,36 +265,15 @@ def new_run():
     picked = [f for f in request.files.getlist('files') if f and f.filename]
     prev_up = request.files.get('previous')
     want_dns = request.form.get('dns') == '1'
+    want_check = ('1' in request.form.getlist('check')) if 'check' in request.form else True
     rid = dt.datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:6]
     d = os.path.join(RUNS, rid)
     os.makedirs(d)
     meta = {'id': rid, 'site': site or 'Site', 'started': dt.datetime.now().isoformat(timespec='seconds'),
-            'state': 'queued', 'step': 'Queued', 'pct': 0, 'dns': want_dns}
+            'state': 'queued', 'step': 'Queued', 'pct': 0, 'dns': want_dns, 'check': want_check}
     try:
-        if up and up.filename:
-            if not up.filename.lower().endswith('.zip'):
-                raise ValueError('Upload a .zip of the capture folder.')
-            zp = os.path.join(d, 'upload.zip')
-            up.save(zp)
-            src = os.path.join(d, 'captures')
-            _safe_unzip(zp, src)
-            os.remove(zp)
-            meta['source'] = up.filename
-            meta['input'] = src
-        elif picked:
-            src = os.path.join(d, 'captures')
-            root = os.path.realpath(src)
-            for f in picked[:MAX_FILES]:
-                rel = f.filename.replace('\\', '/').lstrip('/')
-                if os.path.basename(rel).startswith('.'):
-                    continue
-                target = os.path.realpath(os.path.join(src, rel))
-                if not target.startswith(root + os.sep):
-                    raise ValueError('A file name points outside the folder: %s' % f.filename)
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                f.save(target)
-            meta['source'] = picked[0].filename.replace('\\', '/').split('/')[0] + ' (%d files)' % len(picked)
-            meta['input'] = src
+        if (up and up.filename) or picked:
+            meta['input'], meta['source'] = _save_upload(os.path.join(d, 'captures'), up, picked)
         elif folder:
             folder = os.path.expanduser(folder)
             if not os.path.isdir(folder):
@@ -341,6 +349,57 @@ def _previous_for(meta, rid):
     return None, 'No previous book to compare with'
 
 
+def _read_inputs(meta):
+    """the capture folder plus any files added at the capture check; one device per hostname (newest wins)"""
+    lists, notes = [], []
+    for folder in [meta['input']] + list(meta.get('extra_inputs', [])):
+        if os.path.isdir(folder):
+            devs, n = read_folder(folder)
+            lists.append(devs)
+            notes += n
+    return merge_devices(lists), notes
+
+
+def _start(rid, meta):
+    meta.update(state='queued', step='Queued', pct=0)
+    save_meta(rid, meta)
+    with _lock:
+        _jobs[rid] = {'state': 'queued', 'step': 'Queued', 'pct': 0}
+    threading.Thread(target=_work, args=(rid,), daemon=True).start()
+
+
+@app.route('/run/<rid>/review', methods=['POST'])
+def review_run(rid):
+    """the capture check's answers: continue, re-check, add files, cancel"""
+    meta = run_meta(rid)
+    if not meta or meta.get('state') != 'review':
+        abort(404)
+    act = request.form.get('action')
+    if act == 'cancel':
+        shutil.rmtree(run_dir(rid), ignore_errors=True)
+        flash('Cancelled - nothing was built.', 'ok')
+        return redirect(url_for('new_run'))
+    if act == 'continue':
+        meta['checked_ok'] = True
+        meta['continued_with'] = len(meta.get('precheck', {}).get('missing', []))
+    elif act == 'add':
+        up = request.files.get('zip')
+        picked = [f for f in request.files.getlist('files') if f and f.filename]
+        try:
+            n = len(meta.get('extra_inputs', [])) + 1
+            folder, desc = _save_upload(os.path.join(run_dir(rid), 'added_%d' % n), up, picked)
+        except (ValueError, zipfile.BadZipFile) as e:
+            flash(str(e) if not isinstance(e, zipfile.BadZipFile) else 'That file is not a zip (or it is damaged).', 'error')
+            return redirect(url_for('run_page', rid=rid))
+        meta.setdefault('extra_inputs', []).append(folder)
+        meta['source'] = meta.get('source', '') + ' + ' + desc
+        flash('Added %s - checking again.' % desc, 'ok')
+    elif act != 'recheck':
+        abort(400)
+    _start(rid, meta)
+    return redirect(url_for('run_page', rid=rid))
+
+
 def _work(rid: str) -> None:
     meta = run_meta(rid)
     d = run_dir(rid)
@@ -373,9 +432,22 @@ def _work(rid: str) -> None:
         return n_ips * (1.0 + int(s_.get('ping_timeout_ms', 1000)) / 1000) / max(1, int(s_.get('ping_workers', 64))) + 2 if meta.get('dns') else 0.0
     try:
         prog('Reading captures', 1)
-        devices, notes = read_folder(meta['input'])
+        devices, notes = _read_inputs(meta)
         if not devices:
             raise ValueError('No device captures found in %s.' % meta['source'])
+        if meta.get('check') and not meta.get('checked_ok'):
+            prog('Checking every device seen in CDP/LLDP has a capture', 1.5)
+            pc = precheck(devices)
+            pc['notes'] = notes
+            pc['checked'] = dt.datetime.now().isoformat(timespec='seconds')
+            meta['precheck'] = pc
+            if pc['problems']:
+                meta.update(state='review', step='Waiting for you: captures to check', pct=0)
+                save_meta(rid, meta)
+                with _lock:
+                    _jobs.pop(rid, None)
+                return                                   # the run page asks: add files, re-check, continue or cancel
+            meta['checked_ok'] = True
         captured = sorted(x.captured for x in devices if x.captured)
         cap = (captured[0][:10] + (' to ' + captured[-1][:10] if captured[-1][:10] != captured[0][:10] else '')) if captured else ''
         # rough IP count for the DNS estimate: one per device plus the ARP entries in the captures
@@ -429,9 +501,15 @@ def _work(rid: str) -> None:
     except Exception as e:
         meta.update(state='failed', step='Failed', pct=100, error=str(e),
                     trace=traceback.format_exc()[-3000:], finished=dt.datetime.now().isoformat(timespec='seconds'))
-    if meta.get('input', '').startswith(d):
-        shutil.rmtree(meta['input'], ignore_errors=True)     # uploaded captures are not kept
-        meta['input'] = '(uploaded - deleted after the build)'
+    for key in ('input',):
+        if meta.get(key, '').startswith(d):
+            shutil.rmtree(meta[key], ignore_errors=True)     # uploaded captures are not kept
+            meta[key] = '(uploaded - deleted after the build)'
+    for extra in meta.get('extra_inputs', []):
+        if extra.startswith(d):
+            shutil.rmtree(extra, ignore_errors=True)
+    if meta.get('extra_inputs'):
+        meta['extra_inputs'] = []
     save_meta(rid, meta)
     with _lock:
         _jobs.pop(rid, None)

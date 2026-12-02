@@ -1,0 +1,89 @@
+"""Capture check, run before the full site book: is every network device the captured switches can see captured too?
+
+Fast (CDP / LLDP detail only). Reports:
+  missing      network neighbours (switches, routers, WLCs, firewalls) seen in CDP/LLDP with no capture file
+  no_config    captured devices with show commands but no running config
+  failed       commands the collector failed on
+  short        key commands not in a device's capture
+Phones, APs, cameras and other end devices are not counted as missing.
+"""
+from __future__ import annotations
+
+import re
+
+from . import parsers as P
+from .capture import canonical
+
+KEY_COMMANDS = ['show version', 'show inventory', 'show cdp neighbors detail', 'show interfaces status', 'show interfaces trunk',
+                'show vlan', 'show mac address-table', 'show ip arp']
+_AP = re.compile(r'^(cisco\s+)?(AIR-|C91\d\d|CW91\d\d|C9\d{3}AX|MR\d)', re.I)
+_NET_PLATFORM = re.compile(r'^(cisco\s+)?(WS-|C9[2-8]|C3\d|C2\d|C1\d|N\dK|N\d|IE-|1783-|ISR|ASR|MS\d|MX\d|CW9800|AIR-CT|FortiGate|FGT|PA-|VEP)', re.I)
+
+
+def _network_device(platform: str, caps: str) -> bool:
+    if _AP.match(platform or '') or re.search(r'phone', caps or '', re.I):
+        return False
+    if re.search(r'Switch|Router', caps or '') or re.search(r'(^|[ ,])(B|R)($|[ ,])', caps or ''):
+        return True
+    return bool(_NET_PLATFORM.match(platform or ''))
+
+
+def precheck(devices) -> dict:
+    names = {d.hostname.lower() for d in devices}
+    missing: dict[str, dict] = {}
+    for d in devices:
+        rows = [('CDP', r.get('neighbor_name') or r.get('chassis_id', ''), r.get('mgmt_address') or r.get('interface_ip') or '',
+                 r.get('platform', ''), r.get('capabilities', ''), r.get('local_interface', ''))
+                for r in P.ntc(d, 'show cdp neighbors detail')]
+        rows += [('LLDP', r.get('neighbor_name', ''), r.get('mgmt_address', ''), (r.get('neighbor_description') or '')[:60],
+                  r.get('capabilities', ''), r.get('local_interface', ''))
+                 for r in P.ntc(d, 'show lldp neighbors detail')]
+        for proto, raw, ip, plat, caps, lp in rows:
+            name = P.neighbour_name(raw)
+            if not name or name.lower() in names:
+                continue
+            plat_short = re.sub(r'^cisco\s+', '', plat or '', flags=re.I)
+            if not _network_device(plat_short if proto == 'CDP' else '', caps) and not (proto == 'LLDP' and re.search(r'Cisco IOS|NX-OS|Cisco', plat or '')):
+                continue
+            # factory-default names ('Switch') are many different devices: tell them apart by IP
+            key = (name.lower(), ip) if name.lower() in ('switch', 'router', 'stratix') else (name.lower(), '')
+            e = missing.setdefault(key, {'name': name, 'ip': '', 'platform': '', 'via': set(), 'seen_on': []})
+            e['ip'] = e['ip'] or ip
+            if proto == 'CDP' and plat_short:
+                e['platform'] = plat_short
+            elif not e['platform']:
+                e['platform'] = plat_short
+            e['via'].add(proto)
+            where = ('%s %s' % (d.hostname, P.short_if(lp))).strip()
+            if lp and where not in e['seen_on']:
+                e['seen_on'].append(where)
+    no_config = sorted(d.hostname for d in devices if not d.config)
+    failed = {d.hostname: [c.text for c in d.commands if c.status == 'failed'] for d in devices}
+    failed = {h: c for h, c in failed.items() if c}
+    short = {}
+    for d in devices:
+        have = {canonical(c.text) for c in d.commands if c.status in ('ok', 'invalid', 'disabled', 'empty')}
+        lack = [k for k in KEY_COMMANDS if k not in have and not (k == 'show interfaces trunk' and 'show interface trunk' in have)]
+        if d.platform == 'cisco_nxos':
+            lack = [k for k in lack if k not in ('show ip arp',)]
+        if lack and len(lack) < len(KEY_COMMANDS):
+            short[d.hostname] = lack
+        elif lack:
+            short[d.hostname] = ['no show commands at all']
+    out_missing = []
+    for e in sorted(missing.values(), key=lambda e: (e['name'].upper(), e['ip'])):
+        out_missing.append({'name': e['name'], 'ip': e['ip'], 'platform': e['platform'], 'via': ' + '.join(sorted(e['via'])),
+                            'seen_on': e['seen_on'][:6], 'seen_count': len(e['seen_on'])})
+    return {'devices': len(devices), 'missing': out_missing, 'no_config': no_config, 'failed': failed, 'short': short,
+            'problems': len(out_missing) + len(no_config) + len(failed) + len(short)}
+
+
+def merge_devices(lists):
+    """devices from several folders, one per hostname (the newest capture wins)"""
+    by = {}
+    for devs in lists:
+        for d in devs:
+            old = by.get(d.hostname.lower())
+            if old is None or (d.captured or '') >= (old.captured or ''):
+                by[d.hostname.lower()] = d
+    return list(by.values())

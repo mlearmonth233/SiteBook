@@ -128,7 +128,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       <h1>Site Book: Cisco captures to an IT/OT Sitebook and a Visio diagram</h1>
       <p class="lede">Point it at a folder of device captures and it builds the IT/OT Sitebook in the same layout as the NEET toolset's:
         the same 60 sheets, in the same order, with the same columns. It also builds a Visio topology. You get CLI check, Links, STP and Site VLANs as extras at the end.</p>
-      <div class="meta"><span>Version 1.4</span><span>Updated 2 Dec 2026</span><span>Runs on your Mac only</span></div>
+      <div class="meta"><span>Version 1.5</span><span>Updated 2 Dec 2026</span><span>Runs on your Mac only</span></div>
     </header>
 
     <section id="what">
@@ -176,6 +176,9 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
   Native VLAN mismatches on links        5   see Links
   STP blocked ports                    540   see STP blocked</span></pre>
 
+      <p>The command line runs the same capture check first. It lists what's missing and asks <i>[c]ontinue or [s]top</i>.
+        Use <code>--yes</code> to build anyway without asking, or <code>--no-check</code> to skip it.</p>
+
       <h3>Updating to a new version</h3>
       <p>Stop the app, unzip the new <code>SiteBook.zip</code> over the old folder, and start it again.
         Double-clicking the zip in Finder makes a new folder ("SiteBook 2") instead of replacing the old one. Either copy <code>data/</code> into the new folder, or unzip in Terminal with <code>unzip -o SiteBook.zip</code>. Your site books and history are in
@@ -193,6 +196,17 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
             <li><b>A path on this Mac:</b> paste the folder's path and it's read in place, with nothing copied. This is quickest for big sets.
               In Finder, select the folder and press <kbd>Option</kbd>+<kbd>Cmd</kbd>+<kbd>C</kbd> to copy its path.</li>
           </ul></div></li>
+        <li><div><b>Leave "Capture check" ticked</b>Before the full build, it checks that every switch, router, WLC and firewall the captured devices see in CDP/LLDP has a capture of its own.
+          It also flags devices with no running config, failed commands or missing key commands. Phones, APs and end devices are left out. The check takes about a second.
+          If everything is there, the build just carries on. If not, the run pauses on a <b>Check the captures</b> screen that lists each missing device (name, IP, platform, which switch and port sees it)
+          and gives you four choices:
+          <ul>
+            <li><b>Add the missing files:</b> pick the extra captures (or a zip). They're added to this run and it checks again.</li>
+            <li><b>Re-check:</b> after you've copied the files into the folder you gave.</li>
+            <li><b>Continue anyway:</b> build with what's there. The missing devices are still listed on Capture Audit and Devices not in Tools.</li>
+            <li><b>Cancel:</b> nothing is built or kept.</li>
+          </ul>
+          A device only one missing switch could see shows up once that switch is added, so a second round is normal.</div></li>
         <li><div><b>Optional: tick "DNS lookup and 2 x ping"</b>Adds the <a href="#dns">DNS sheet</a>. Your Mac has to be on the site network or VPN, and the pings need to be agreed for the site.</div></li>
         <li><div><b>Optional: choose the previous site book</b>Your last NEET sitebook, or one from this tool. It's used to:
           <ul>
@@ -436,6 +450,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
           <tr><td>engine/neet_writer.py</td><td>Writes the NEET-layout workbook (streamed, so 50,000-row MAC tables stay quick)</td></tr>
           <tr><td>engine/neet_layout.json</td><td>The template: sheet order, headers, widths, tab colours, header styles and the Index text</td></tr>
           <tr><td>engine/config.py</td><td>Reads the few config facts the book needs (listed under Data and security) and nothing else</td></tr>
+          <tr><td>engine/precheck.py</td><td>The capture check: CDP/LLDP neighbours with no capture, missing configs and commands; merging added files</td></tr>
           <tr><td>engine/netcheck.py</td><td>The DNS sheet: collects the site's IPs, locates each one's switch port, reverse/forward DNS and 2 pings, in parallel</td></tr>
           <tr><td>engine/previous.py</td><td>Reads a previous site book for change tracking and carried-forward columns</td></tr>
           <tr><td>engine/visio.py</td><td>The Visio diagram: layout and the .vsdx file. A .vsdx is a zip of XML parts, written directly, with no Visio or extra library needed.</td></tr>
@@ -482,6 +497,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
             If you unzipped a new version and macOS made "SiteBook 2", you're probably still running the old folder: stop it, then start <code>app.py</code> in the new one.</td></tr>
           <tr><td>HW IP Validation lists many devices as missing</td><td>The previous book covered devices this capture set doesn't. Devices not seen by any switch in this set are counted but not listed; ones still seen in CDP/LLDP are listed as NOT CAPTURED.</td></tr>
           <tr><td>A sheet has only headers and a yellow note</td><td>It needs an input the captures don't have; the note says which. See <a href="#workbook">The workbook</a>.</td></tr>
+          <tr><td>The capture check lists a device you can't capture</td><td>A plant-owned or vendor switch with no access, say. Choose <b>Continue anyway</b>. It stays listed on Devices not in Tools so it's visible in the book.</td></tr>
           <tr><td>DNS sheet: everything "No reply"</td><td>The Mac isn't on the site network or VPN, or ICMP is blocked between you and the site.</td></tr>
           <tr><td>DNS sheet only has a note</td><td>The tickbox wasn't ticked, or <code>ping</code> wasn't found on this computer.</td></tr>
           <tr><td>No Visio button on a run</td><td>The run is from before 1.2. Build it again.</td></tr>
@@ -494,6 +510,8 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
     <section id="changes">
       <h2><span class="n">12</span> What's changed</h2>
       <ul class="changes">
+        <li><span class="v">1.5</span> &middot; 2 Dec 2026 &middot; <b>Capture check</b> before the full build: devices seen in CDP/LLDP with no capture, missing configs and commands.
+          The run pauses so you can add the files, re-check, continue or cancel. Command line: prompt, <code>--yes</code>, <code>--no-check</code>. Now kept on GitHub (private).</li>
         <li><span class="v">1.4</span> &middot; 2 Dec 2026 &middot; <b>DNS sheet</b>: reverse DNS, forward check and 2 x ping for every IP on the site, with the switch, port, access/trunk and VLANs each is on (opt-in; <code>--dns</code> on the command line).
           The progress bar shows what it's working on at each stage, with time left estimated per stage. Ping pace and wait on Settings.</li>
         <li><span class="v">1.3</span> &middot; 2 Dec 2026 &middot; <b>NEET layout</b>: the workbook now matches the NEET IT/OT Sitebook (60 sheets, same order, columns and look), with Links, STP, Site VLANs, PoE and CLI check as extras.
@@ -507,6 +525,6 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       </ul>
     </section>
 
-    <footer>Site Book 1.4 &middot; your own tool, written fresh in Python</footer>
+    <footer>Site Book 1.5 &middot; your own tool, written fresh in Python</footer>
   </main>
 </div>

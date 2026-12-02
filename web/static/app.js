@@ -117,6 +117,7 @@
       fetch(prog.dataset.status, { credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
         .then(function (s) {
+          if (s.state === 'review') { window.location.reload(); return; }
           if (s.state === 'done' || s.state === 'failed') {
             panel.update(100, s.elapsed || 0, s.state === 'done' ? 'Done' : 'Stopped');
             setTimeout(function () { window.location.reload(); }, 300);

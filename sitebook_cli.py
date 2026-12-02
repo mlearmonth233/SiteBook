@@ -6,6 +6,7 @@ from engine.sitebook import build, write_xlsx
 from engine.visio import write_vsdx
 from engine.neet import build_book, set_dns
 from engine.netcheck import collect_ips, run_checks, ping_available
+from engine.precheck import precheck
 from engine.neet_writer import write_book
 from engine.previous import read_previous
 
@@ -16,6 +17,8 @@ def main():
     ap.add_argument('--site', default='')
     ap.add_argument('--no-visio', action='store_true', help='skip the Visio diagram')
     ap.add_argument('--previous', help='a previous site book (.xlsx) to compare with and carry engineer columns from')
+    ap.add_argument('--yes', action='store_true', help="don't stop at the capture check (build even if devices are missing)")
+    ap.add_argument('--no-check', action='store_true', help='skip the capture check')
     ap.add_argument('--dns', action='store_true', help='DNS lookup and 2 x ping for every IP (needs the site network)')
     ap.add_argument('--settings', help='a settings.json (management VLAN, parking VLAN, IT hostname pattern, EoL PIDs)')
     a = ap.parse_args()
@@ -28,6 +31,25 @@ def main():
         sys.exit('No device captures found in %s' % a.folder)
     for n in notes:
         print('  note:', n)
+    if not a.no_check:
+        pc = precheck(devices)
+        print('Capture check: %d devices captured' % pc['devices'])
+        for m in pc['missing']:
+            print('  MISSING  %-34s %-16s %-28s seen on %s' % (m['name'], m['ip'], m['platform'][:28], ', '.join(m['seen_on'][:3])))
+        for h in pc['no_config']:
+            print('  NO CONFIG  %s' % h)
+        for h, c in pc['failed'].items():
+            print('  FAILED   %s: %s' % (h, ', '.join(c)))
+        for h, c in pc['short'].items():
+            print('  SHORT    %s: %s' % (h, ', '.join(c)))
+        if pc['problems'] and not a.yes:
+            if not sys.stdin.isatty():
+                sys.exit('Stopping: %d capture problem(s). Add the missing files to the folder, or run again with --yes to build anyway.' % pc['problems'])
+            ans = input('%d problem(s). [c]ontinue with the full site book, or [s]top to add the files? ' % pc['problems']).strip().lower()
+            if not ans.startswith('c'):
+                sys.exit('Stopped. Add the missing captures to %s and run again.' % a.folder)
+        elif not pc['problems']:
+            print('  every device seen in CDP/LLDP is captured')
     site = a.site or os.path.basename(os.path.normpath(a.folder))
     caps = sorted(d.captured for d in devices if d.captured)
     cap = caps[0][:10] if caps else ''
