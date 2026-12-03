@@ -37,10 +37,11 @@ from engine.precheck import precheck, merge_devices
 from engine.neet_writer import write_book
 from engine.previous import read_previous    # noqa: E402
 from engine.lld import read_lld, site_title
+from engine.naming import parse_codes, codes_text
 from engine import racks as rackdraw
 from engine import netdia
 
-VERSION = '1.8'
+VERSION = '1.8.1'
 DATA = os.environ.get('SITEBOOK_DATA', os.path.join(HERE, 'data'))
 RUNS = os.path.join(DATA, 'runs')
 VISIO = os.path.join(DATA, 'visio')       # your Visio template and stencils (Settings) - kept here, never in the code folder
@@ -178,15 +179,23 @@ def settings():
     s = load_settings()
     if request.method == 'POST':
         f = request.form
+        for key, label in (('check_ignore', 'capture check ignore list'), ('it_host_pattern', 'IT hostname pattern'),
+                           ('ot_host_pattern', 'OT hostname pattern')):
+            try:
+                re.compile(f.get(key, '') or 'x')
+            except re.error as e:
+                flash('The %s is not a valid regular expression: %s' % (label, e), 'error')
+                return redirect(url_for('settings'))
         try:
-            re.compile(f.get('check_ignore', '') or 'x')
-            re.compile(f.get('it_host_pattern', ''))
-        except re.error as e:
-            flash('The IT hostname pattern is not a valid regular expression: %s' % e, 'error')
+            codes = parse_codes(f.get('role_codes', ''))
+        except ValueError as e:
+            flash('Role codes: %s' % e, 'error')
             return redirect(url_for('settings'))
         new = {'mgmt_vlan': re.sub(r'\D', '', f.get('mgmt_vlan', '')) or NEET_DEFAULTS['mgmt_vlan'],
                'parking_vlan': re.sub(r'\D', '', f.get('parking_vlan', '')) or NEET_DEFAULTS['parking_vlan'],
                'it_host_pattern': f.get('it_host_pattern', '').strip() or NEET_DEFAULTS['it_host_pattern'],
+               'ot_host_pattern': f.get('ot_host_pattern', '').strip(),
+               'role_codes': codes_text(codes) if codes else NEET_DEFAULTS['role_codes'],
                'unused_min_days': int(re.sub(r'\D', '', f.get('unused_min_days', '')) or NEET_DEFAULTS['unused_min_days']),
                'eol_pids': sorted({p.strip() for p in re.split(r'[\s,]+', f.get('eol_pids', '')) if p.strip()}),
                'check_ignore': f.get('check_ignore', '').strip(),
@@ -572,7 +581,7 @@ def _drawings(meta, d, fname, T, book, devices, cap, prog):
         else:
             prog('Drawing the rack elevations', 96.4)
             try:
-                res = rackdraw.plan(lld, book['snapshot']['devices'])
+                res = rackdraw.plan(lld, book['snapshot']['devices'], settings=load_settings())
                 base = vf['template']['path'] if vf['template'] else vf['stencils'][0]['path']
                 rname = fname.replace(' - IT OT Sitebook ', ' Rack Elevations ')[:-5] + '.vsdx'
                 meta['racks_info'] = rackdraw.draw(res, base, [x['path'] for x in vf['stencils']], os.path.join(d, rname), title, addr,
@@ -587,7 +596,7 @@ def _drawings(meta, d, fname, T, book, devices, cap, prog):
         else:
             prog('Filling your network diagram template', 97.2)
             try:
-                site_obj = netdia.Site(T, lld, book['snapshot']['devices'], devices)
+                site_obj = netdia.Site(T, lld, book['snapshot']['devices'], devices, settings=load_settings())
                 nname = fname.replace(' - IT OT Sitebook ', ' Network Diagram ')[:-5] + '.vsdx'
                 meta['netdia_info'] = netdia.fill(vf['template']['path'], os.path.join(d, nname), site_obj, title=title)
                 meta['netdia'] = nname

@@ -94,7 +94,7 @@ def main():
     title, addr = site_title(lld, site)
     stem = os.path.splitext(out)[0]
     if a.stencil and not a.no_racks:
-        res = rackdraw.plan(lld, book['snapshot']['devices'])
+        res = rackdraw.plan(lld, book['snapshot']['devices'], settings=settings)
         rout = stem.replace(' - IT OT Sitebook', ' Rack Elevations') + ('' if ' - IT OT Sitebook' in out else ' Rack Elevations') + '.vsdx'
         r = rackdraw.draw(res, a.template or a.stencil[0], a.stencil, rout, title, addr, source=(lld or {}).get('file', ''), captured=cap)
         print('Rack elevations -> %s  (%d cabinets, %d OT panels, %d pages; %d not placed)' % (rout, r['racks'], r['panels'], r['pages'], r['unplaced']))
@@ -102,7 +102,7 @@ def main():
             print('  no shape for: %s (drawn as labelled boxes)' % ', '.join(r['missing_shapes']))
     if a.template and not a.no_netdia:
         nout = stem.replace(' - IT OT Sitebook', ' Network Diagram') + ('' if ' - IT OT Sitebook' in out else ' Network Diagram') + '.vsdx'
-        n = netdia.fill(a.template, nout, netdia.Site(T, lld, book['snapshot']['devices'], devices), title=title)
+        n = netdia.fill(a.template, nout, netdia.Site(T, lld, book['snapshot']['devices'], devices, settings=settings), title=title)
         print('Network diagram -> %s  (%s)' % (nout, ', '.join(n['pages'])))
         for note in n['notes']:
             print('  ' + note)

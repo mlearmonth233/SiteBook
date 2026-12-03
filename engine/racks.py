@@ -20,6 +20,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
+from .naming import Naming
 from .vsdx import Drawing, Stencil
 
 ONE_U = 1.75 / 12             # the stencil's rack is drawn at 1:12, so 1U = 0.1458 in
@@ -28,6 +29,9 @@ TOP_GAP = 2
 
 KIND_ORDER = {'router': 0, 'firewall': 1, 'core': 2, 'distro': 3, 'wlc': 4, 'console': 5, 'server': 6, 'switch': 7,
               'other': 8, 'ups': 9, 'pdu': 10}
+CODE_KIND = {'core': 'core', 'distro': 'distro', 'access': 'switch', 'server': 'server', 'router': 'router',
+             'firewall': 'firewall', 'wlc': 'wlc'}       # hostname role codes (Settings) -> rack kinds
+_DOM_RANK = {'IT': 0, 'OT': 1, '': 2}
 KIND_LABEL = {'router': 'Router', 'firewall': 'Firewall', 'core': 'Core', 'distro': 'Distribution', 'wlc': 'Wireless controller',
               'console': 'Console / OOB', 'server': 'Server switch', 'switch': 'Switch', 'other': 'Other', 'ups': 'UPS', 'pdu': 'PDU',
               'din': 'DIN rail'}
@@ -125,6 +129,7 @@ class Unit:
     height: int = 1
     order: int = 0
     note: str = ''
+    domain: str = ''               # IT / OT from the hostname
 
     @property
     def label(self) -> str:
@@ -147,8 +152,9 @@ def _ru(v) -> int | None:
     return int(m.group(0)) if m and 0 < int(m.group(0)) <= 60 else None
 
 
-def plan(lld: dict | None, cap: dict | None) -> dict:
+def plan(lld: dict | None, cap: dict | None, settings: dict | None = None) -> dict:
     """the cabinets with their devices placed: {'cabinets': [...], 'panels': [...], 'unplaced': [...], 'stats': {...}}"""
+    naming = Naming(settings)
     cap = cap or {}
     capl = {k.lower(): v for k, v in cap.items()}
     rows = []
@@ -183,6 +189,10 @@ def plan(lld: dict | None, cap: dict | None) -> dict:
             u.base, u.member = m.group(1), int(m.group(2))
         else:
             u.base = u.host
+        code = naming.role(u.base)                       # the role code in the hostname wins (a DIN-rail box stays DIN-rail)
+        if code and u.kind not in ('din', 'pdu', 'ups'):
+            u.kind = CODE_KIND.get(code, u.kind)
+        u.domain = naming.domain(u.base)
         ru = _ru(r.get('ru'))
         if ru:
             u.ru, u.ru_from = ru, 'LLD'
@@ -246,10 +256,11 @@ def _stack(cab: Cabinet, rack_u: int = RACK_U, top_gap: int = TOP_GAP) -> None:
         else:
             cab.overflow.append(u)
     blocks = collections.OrderedDict()
-    for u in sorted((u for u in cab.units if not u.ru and u.kind not in ('ups', 'pdu')), key=lambda u: (KIND_ORDER[u.kind], u.order)):
-        blocks.setdefault((KIND_ORDER[u.kind], u.base.lower()), []).append(u)
+    for u in sorted((u for u in cab.units if not u.ru and u.kind not in ('ups', 'pdu')),
+                    key=lambda u: (KIND_ORDER[u.kind], _DOM_RANK.get(u.domain, 2), u.order)):     # IT before OT within a kind
+        blocks.setdefault((KIND_ORDER[u.kind], _DOM_RANK.get(u.domain, 2), u.base.lower()), []).append(u)
     cur = rack_u - top_gap
-    for (k, _), members in blocks.items():
+    for _key, members in blocks.items():
         members.sort(key=lambda u: (u.member, u.order))
         for u in members:
             top = cur
@@ -369,7 +380,7 @@ def _props(u: Unit, cab: Cabinet) -> dict:
     p = collections.OrderedDict()
     p['Hostname'] = u.host
     p['ProductNumber'] = u.pid
-    for k, v in (('Role', u.role), ('IP', u.ip), ('Serial', u.serial), ('Software', u.version), ('PDU A', u.pdu_a),
+    for k, v in (('Role', u.role), ('IT / OT', u.domain), ('IP', u.ip), ('Serial', u.serial), ('Software', u.version), ('PDU A', u.pdu_a),
                  ('PDU B', u.pdu_b), ('PDU C', u.pdu_c), ('Power (W)', u.watts or ''), ('Project', u.project),
                  ('Cabinet', cab.name), ('RU', u.ru or ''), ('RU from', {'auto': 'auto-stacked draft'}.get(u.ru_from, u.ru_from)),
                  ('Captured', 'Yes' if u.captured else 'No')):
@@ -489,6 +500,10 @@ def _info(pg, cab: Cabinet, source, captured):
     if cab.area and cab.area.lower() != cab.name.lower():
         lines.append('LLD section: %s' % cab.area)
     lines.append('Devices: %d  (%s)' % (len(units), ', '.join('%d %s' % (n, k) for k, n in kinds.most_common())))
+    doms = collections.Counter(u.domain for u in units if u.domain)
+    if doms:
+        lines.append('IT / OT: %s' % ', '.join('%d %s' % (doms[k], k) for k in ('IT', 'OT') if doms.get(k))
+                     + ('' if sum(doms.values()) == len(units) else ', %d other' % (len(units) - sum(doms.values()))))
     if watts:
         lines.append('Power supplies: %s W in total (from the LLD)' % format(watts, ','))
     if feeds:

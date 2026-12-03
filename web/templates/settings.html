@@ -10,8 +10,13 @@
       <input name="mgmt_vlan" value="{{ s.mgmt_vlan }}" inputmode="numeric"></label>
     <label>Parking VLAN <span class="hint">unused ports parked here ("In 990" columns)</span>
       <input name="parking_vlan" value="{{ s.parking_vlan }}" inputmode="numeric"></label>
-    <label>IT hostname pattern <span class="hint">regular expression; matching hosts are IT, the rest OT</span>
+    <label>IT hostname pattern <span class="hint">regular expression; matching hosts are IT, the rest OT (default: P0 after the site code)</span>
       <input name="it_host_pattern" value="{{ s.it_host_pattern }}"></label>
+    <label>OT hostname pattern <span class="hint">regular expression for standard OT names (default: O0 after the site code); blank to turn off</span>
+      <input name="ot_host_pattern" value="{{ s.ot_host_pattern }}"></label>
+    <label>Role codes in hostnames <span class="hint">CODE=role, comma-separated; roles: core, distribution, access, server, router, firewall, wlc.
+      Used for the drawings (rack order, template slots) before the LLD Role column</span>
+      <input name="role_codes" value="{{ s.role_codes }}"></label>
     <label>Counter Unused: minimum uptime in days <span class="hint">zero-counter ports only count once a switch has been up this long</span>
       <input name="unused_min_days" value="{{ s.unused_min_days }}" inputmode="numeric"></label>
     <label>End-of-life PIDs <span class="hint">one per line; devices with these PIDs go on EoL Devices</span>

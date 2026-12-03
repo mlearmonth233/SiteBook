@@ -130,7 +130,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       <p class="lede">Point it at a folder of device captures and it builds the IT/OT Sitebook in the same layout as the NEET toolset's:
         the same 60 sheets, in the same order, with the same columns. It also builds a Visio topology, and on your own Visio template and stencils, rack elevations and your network diagram pages.
         You get CLI check, Links, STP and Site VLANs as extras at the end.</p>
-      <div class="meta"><span>Version 1.8</span><span>Updated 3 Dec 2026</span><span>Runs on your Mac only</span></div>
+      <div class="meta"><span>Version 1.8.1</span><span>Updated 3 Dec 2026</span><span>Runs on your Mac only</span></div>
     </header>
 
     <section id="what">
@@ -257,7 +257,9 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
         <tbody>
           <tr><td>Management VLAN</td><td><code>3899</code></td><td>HW IP Validation: an OT switch with an SVI in this VLAN is OK or FIXED (its IP becomes the one on Devices and Serials); one without it is FAIL, "not yet migrated".</td></tr>
           <tr><td>Parking VLAN</td><td><code>990</code></td><td>The "In 990" / "VLAN 990" columns (Interface Summary, Stack_Member_Summary, NETDIA Int Status).</td></tr>
-          <tr><td>IT hostname pattern</td><td><code>^[A-Z]{5}P\d\d</code></td><td>IT vs OT on Devices and Serials, Networks, Zone Check and the Site Summary. ABCDEP01... is IT; everything else is OT, with the reason taken from the management subnet.</td></tr>
+          <tr><td>IT hostname pattern</td><td><code>^[A-Z]{5}P\d\d</code></td><td>IT vs OT on Devices and Serials, Networks, Zone Check and the Site Summary, and in the drawings. P0 after the site code (ABCDEP01...) is IT; everything else is OT, with the reason taken from the management subnet.</td></tr>
+          <tr><td>OT hostname pattern</td><td><code>^[A-Z]{5}O\d\d</code></td><td>Standard OT names: O0 after the site code (ABCDEO01...). Zone Reason says <i>OT - standard OT hostname</i>, and in the drawings these go on the OT core page and after IT gear in a rack. Blank turns it off.</td></tr>
+          <tr><td>Role codes in hostnames</td><td><code>SWC=core, SWD=distribution, SWA=access, SWS=server, RTR=router, FWL=firewall, WLC=wlc</code></td><td>The drawings: rack order and which template slot a device goes in. A code in the hostname wins over the LLD Role column.</td></tr>
           <tr><td>Capture check ignore list</td><td><code>WAP|HOST\d|SRV|ESX</code></td><td>Neighbour names the capture check never expects a capture for (on top of APs, hosts and phones, which are always ignored).</td></tr>
           <tr><td>Counter Unused minimum uptime</td><td>28 days</td><td>Stack_Member_Summary: not-connected access ports with zero packets count as unused only once the switch has been up this long. Counters on a switch that has just rebooted mean nothing.</td></tr>
           <tr><td>End-of-life PIDs</td><td>1783-MS06T, 1783-MS10T, 1783-MX08T, WS-C3850-24XS-S</td><td>EoL Devices. A starting list; add PIDs one per line.</td></tr>
@@ -419,13 +421,13 @@ Network diagram -> Site 1234 Network Diagram.vsdx  (Core, Distro 1, ... Server S
           <tr><td>One page per cabinet</td><td>Each Physical Location in the LLD that has rack-mounted equipment. The page is named after the cabinet, so the title shows <i>MDF-1 Rack 5 Layout</i>.</td></tr>
           <tr><td>Position (RU)</td><td>An RU column, in the LLD or the site book's RU column, wins. Otherwise it's a <b>draft</b>, auto-stacked from RU40 down (RU41-42 left free for patch panels):
             routers, firewalls, core, distribution, WLCs, consoles, then switch stacks in member order with a 1U cable manager under each stack. UPS and PDUs go at the bottom, from RU1 up.
-            The page says it's a draft; check positions on site.</td></tr>
+            The kind comes from the hostname's role code first. Within a kind, IT gear goes above OT gear. The page says it's a draft; check positions on site.</td></tr>
           <tr><td>The shapes</td><td>Front panels by PID: <i>9300-48</i>, <i>9300-24</i>, <i>9300-24S</i>, <i>9500-40x</i>, <i>9500 9k 48YC</i>, <i>Nexus Front</i>, <i>WLC9800</i>, <i>9606R</i>,
             <i>Meraki OOB</i>, <i>Vertical PDU</i> (AP7921). Anything else (FortiGate, VEP-4600 ...) is a labelled box of the right height.</td></tr>
           <tr><td>Glued to the rails</td><td>Devices are glued to the rack's rail points: move the rack and they come with it. Drag one away and it unglues, and Visio snaps it to another RU.</td></tr>
           <tr><td>Beside each device</td><td>Hostname, PID and management IP. Each stack has a bracket with <i>2 x C9300-24UX, 4 x C9300-48U</i> and its IP.
             Shape data on every device holds role, serial, software, PDU A/B/C, power, project, cabinet, RU and whether it was captured.</td></tr>
-          <tr><td>Cabinet box</td><td>The device count by type, power supply total and PDU feeds from the LLD, which devices weren't captured, and any PID where the LLD and the capture disagree.</td></tr>
+          <tr><td>Cabinet box</td><td>The device count by type and by IT / OT, power supply total and PDU feeds from the LLD, which devices weren't captured, and any PID where the LLD and the capture disagree.</td></tr>
           <tr><td>DIN-rail switches</td><td>Stratix and IE switches are drawn beside the rack with your OT stencil's shapes. Cabinets with only DIN-rail switches (OT panels) go 12 to a page on <i>OT panels</i>.</td></tr>
           <tr><td>No cabinet</td><td>Devices with no Physical Location are listed on the last page, <i>Not placed</i>.</td></tr>
         </tbody>
@@ -435,13 +437,15 @@ Network diagram -> Site 1234 Network Diagram.vsdx  (Core, Distro 1, ... Server S
         the uplink Local/Remote/Type values) and slot names (<code>C.CORE.A</code>, <code>D.ROW.01</code> ...). Site Book sets that shape data, so every field that shows it updates,
         writes port names into the yellow port labels, and removes the slots a site doesn't use.</p>
       <ul>
-        <li><b>Roles</b> come from the LLD's Role column, else the hostname (SWC core, SWD distribution, SWS server, SWA access, RTR, WLC, FWL), else the topology:
-          a switch with six or more switch neighbours is treated as distribution.</li>
-        <li><b>Core</b>: core A and B are the two chassis of a StackWise Virtual pair (or two cores), then the routers, WLCs, up to four distribution chassis and the firewalls,
-          with the ports between them from CDP/LLDP. WAN details stay as <i>FILL IN</i>.</li>
-        <li><b>Distro</b>: one page per distribution switch (or pair), up to 14 access stacks each, with both uplinks: Local is the distribution port, Remote the access port,
-          and Trunk or Access. AP models behind each stack come from the WLC capture.</li>
-        <li><b>Server Switches</b>: the server switches and their uplinks to the switches above them.</li>
+        <li><b>Roles</b> come from the role code in the hostname (SWC core, SWD distribution, SWA access, SWS server, RTR router, FWL firewall, WLC; set on Settings),
+          else the LLD's Role column, else the model, else the topology: a switch with six or more switch neighbours is treated as distribution.</li>
+        <li><b>IT or OT</b> comes from the hostname: P0 after the site code is IT, O0 is OT (Settings).</li>
+        <li><b>Core</b>: the IT core. Core A and B are the two chassis of a StackWise Virtual pair (or two cores), then the IT routers, WLCs, up to four IT distribution chassis
+          and the firewalls, with the ports between them from CDP/LLDP, including the firewalls' uplinks to each core. WAN details stay as <i>FILL IN</i>.</li>
+        <li><b>OT Core</b>: a page made from your template's <i>OT Core Page 4 Distros</i> shape, with the OT core, the OT distribution chassis and the firewalls.</li>
+        <li><b>Distro</b>: one page per distribution switch (or pair), IT first, then OT, then switches the topology picked: up to 14 access stacks each, with both uplinks.
+          Local is the distribution port, Remote the access port, and Trunk or Access. Each uplink goes to the chassis it lands on. AP models behind each stack come from the WLC capture.</li>
+        <li><b>Server Switches</b>: the server switches (IT first) and their uplinks to the switches above them.</li>
       </ul>
       <div class="note">Ports and links only come from captures. A device that's only in the LLD gets its hostname, cabinet, IP and units, but blank port labels.</div>
     </section>
@@ -608,6 +612,10 @@ Network diagram -> Site 1234 Network Diagram.vsdx  (Core, Distro 1, ... Server S
     <section id="changes">
       <h2><span class="n">13</span> What's changed</h2>
       <ul class="changes">
+        <li><span class="v">1.8.1</span> &middot; 3 Dec 2026 &middot; <b>Hostname conventions</b> on Settings: role codes (SWC core, SWD distribution, SWA access, SWS server, RTR router, FWL firewall, WLC)
+          and IT / OT (P0 / O0 after the site code). The drawings use them first: rack order (IT above OT within a kind), the IT Core page, a new <b>OT Core</b> page from your
+          template's OT core shape, and Distro pages IT first. Firewall uplinks to each core are filled. Zone Reason says <i>OT - standard OT hostname</i> for O0 names.
+          Unused template parts are now removed the way Visio itself records it.</li>
         <li><span class="v">1.8</span> &middot; 3 Dec 2026 &middot; <b>Rack elevations</b> and <b>your network diagram template</b>, made with your own Visio template and stencils
           (add them on Settings). Racks: one page per cabinet from the low-level design, auto-stacked as a draft (an RU column wins), devices glued to the rails, OT panels and a not-placed list.
           Template: the Core, Distro and Server Switches pages filled from the captures and the LLD. New on New site book: the low-level design upload.
@@ -631,6 +639,6 @@ Network diagram -> Site 1234 Network Diagram.vsdx  (Core, Distro 1, ... Server S
       </ul>
     </section>
 
-    <footer>Site Book 1.8 &middot; your own tool, written fresh in Python</footer>
+    <footer>Site Book 1.8.1 &middot; your own tool, written fresh in Python</footer>
   </main>
 </div>

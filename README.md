@@ -50,7 +50,9 @@ With the drawings on your own Visio files:
 - Racks: the LLD's Equipment sheet gives each device's cabinet (Physical Location), PDU feeds and role. Devices are
   auto-stacked as a draft (an RU column wins) and glued to the rack rails; DIN-rail switches go beside the rack or on OT panel pages.
 - Template: shape data on the template's slots (`_VisDM_*`, `NEET_Slot`) is filled from the captures and the LLD;
-  ports come from CDP/LLDP; unused slots are removed.
+  ports come from CDP/LLDP; unused slots are removed. The OT core gets its own page from the template's OT core shape.
+- Hostname conventions (Settings): role codes (default SWC core, SWD distribution, SWA access, SWS server, RTR router,
+  FWL firewall, WLC) and IT / OT (default P0 / O0 after the site code) decide roles and IT/OT in the drawings.
 
 ## What is in the site book
 

@@ -271,6 +271,8 @@ class Master:
         tops = _top_shapes(body)
         self.tops = [MShape(a, b, c) for a, b, c in tops]
         self.by_id = {s.id: s for t in self.tops for s in t.walk()}
+        cx = re.search(r'<Connects>(.*?)</Connects>', xml, re.S)
+        self.connects = [dict(re.findall(r"(\w+)='([^']*)'", c)) for c in re.findall(r'<Connect\b([^>]*)/>', cx.group(1))] if cx else []
 
     def top(self, part=None) -> MShape:
         if part is None:
@@ -712,6 +714,13 @@ class Page:
         xml.append('</Shape>')
         self.shapes.append(''.join(xml))
         self.inst[sid] = {'master': m, 'top': top, 'subs': subs, 'geom': geom, 'sizes': env}
+        ids = dict(subs)
+        ids[top.id] = sid
+        for c in m.connects:                              # the master's own glue, between this instance's parts
+            a, b = ids.get(c.get('FromSheet')), ids.get(c.get('ToSheet'))
+            if a and b:
+                self.connects.append("<Connect FromSheet='%d' FromCell='%s' FromPart='%s' ToSheet='%d' ToCell='%s' ToPart='%s'/>" % (
+                    a, _x(c.get('FromCell', '')), _x(c.get('FromPart', '')), b, _x(c.get('ToCell', '')), _x(c.get('ToPart', ''))))
         return sid
 
     def pin_formulas(self, tid: int, tsid, row: int, dx: float, dy: float):
@@ -1025,10 +1034,15 @@ class TemplatePage:
             c.set('F', formula)
 
     def delete(self, el):
-        """remove an inherited part of an instance (Visio's Del flag)"""
+        """remove an inherited part of an instance, the way Visio records it: <Shape Del='1' MasterShape='n' ID='4294967295'/>"""
+        ms = el.get('MasterShape')
         for c in list(el):
             el.remove(c)
+        el.attrib.clear()
         el.set('Del', '1')
+        if ms:
+            el.set('MasterShape', ms)
+        el.set('ID', '4294967295')
 
     # ---- filling with shape data: values flow on to the shapes and fields that show them
     def fill(self, el, master, values: dict, texts: dict | None = None, delete=(), extra_fields: dict | None = None):
@@ -1151,6 +1165,26 @@ def copy_page(d: Drawing, name: str, new_name: str) -> TemplatePage:
             d.tpages.append(tp)
             return tp
     raise KeyError('The template has no page named %r' % name)
+
+
+def instance_page(d: Drawing, master_id: int, new_name: str, like_page: str) -> TemplatePage:
+    """a new page with one instance of a page-sized master, set up like one of the template's pages, ready to fill"""
+    src = next((t for t in _template_pages(d) if t[0] == like_page), None)
+    if src is None:
+        raise KeyError('The template has no page named %r' % like_page)
+    el = src[1]
+    m = d.masters[master_id]
+    w, h = m.size()
+    pw = float(re.search(r"<Cell N='PageWidth' V='([^']*)'", el).group(1)) if "N='PageWidth'" in el else w + 1
+    ph = float(re.search(r"<Cell N='PageHeight' V='([^']*)'", el).group(1)) if "N='PageHeight'" in el else h + 1
+    pw, ph = max(pw, w + 0.5), max(ph, h + 0.5)
+    el = re.sub(r"(<Cell N='PageWidth' V=')[^']*'", lambda x: x.group(1) + _num(pw) + "'", el)
+    el = re.sub(r"(<Cell N='PageHeight' V=')[^']*'", lambda x: x.group(1) + _num(ph) + "'", el)
+    pg = Page(d, new_name, pw, ph)
+    pg.drop(master_id, pw / 2.0, ph / 2.0)
+    tp = TemplatePage(d, d._page_name(new_name), el, pg.xml(), '', part=None, source=None)
+    d.tpages.append(tp)
+    return tp
 
 
 def remove_page(d: Drawing, name: str) -> None:

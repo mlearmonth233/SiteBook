@@ -32,6 +32,8 @@ DEFAULTS = {
     'mgmt_vlan': '3899',             # OT site-managed switches are expected to have their management SVI here
     'parking_vlan': '990',           # unused-port parking VLAN ("In 990")
     'it_host_pattern': r'^[A-Z]{5}P\d\d',   # IT standard hostnames (e.g. ABCDEP01SWA001); everything else is OT
+    'ot_host_pattern': r'^[A-Z]{5}O\d\d',   # OT standard hostnames (e.g. ABCDEO01SWC001)
+    'role_codes': 'SWC=core, SWD=distribution, SWA=access, SWS=server, RTR=router, FWL=firewall, WLC=wlc',   # role codes in hostnames (drawings)
     'too_many': 20,                  # SNMP Status: list the devices up to this many
     'unused_min_days': 28,           # Counter Unused: only count zero-counter ports once the switch has been up this long
     'ping_workers': 64,              # DNS sheet: lookups / pings at a time
@@ -166,6 +168,10 @@ class Ctx:
         self.names_lower = {d.hostname.lower(): d.hostname for d in self.devices}
         self.cfg = {d.hostname: parse_config(d.config, d.platform) for d in self.devices}
         self.it_re = re.compile(self.S['it_host_pattern'])
+        try:
+            self.ot_re = re.compile(self.S['ot_host_pattern']) if self.S.get('ot_host_pattern') else None
+        except re.error:
+            self.ot_re = None
         self.eol = set(self.S.get('eol_pids') or [])
 
         def rows(name):
@@ -287,6 +293,8 @@ class Ctx:
         """(zone, reason, managed)"""
         if self.it_re.match(h):
             return 'IT', 'IT - standard IT hostname', 'IT-managed'
+        if self.ot_re and self.ot_re.match(h):
+            return 'OT', 'OT - standard OT hostname', 'Plant-owned'
         ip = self.chosen_ip(h)
         for v, sip, mask, sec, desc, helper in self.svis(h):
             if sip == ip or (ip and network_of(ip, mask) == network_of(sip, mask)):
@@ -1385,7 +1393,8 @@ def zone_check(ctx):
             z, reason, managed = ctx.zone(cap)
         else:
             z = 'IT' if ctx.it_re.match(rh) else 'OT'
-            reason = 'IT - standard IT hostname' if z == 'IT' else 'OT - hostname (non-standard name)'
+            reason = 'IT - standard IT hostname' if z == 'IT' else (
+                'OT - standard OT hostname' if ctx.ot_re and ctx.ot_re.match(rh) else 'OT - hostname (non-standard name)')
             managed = 'IT-managed' if z == 'IT' else 'Plant-owned'
         if z != z_sw:
             rows.append([rh, n.get('Mgmt IP') or '', z, reason, managed, h, z_sw,
