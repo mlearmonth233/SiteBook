@@ -50,6 +50,22 @@
     <input type="file" name="previous" accept=".xlsx,.xlsm">
   </fieldset>
 
+  <fieldset>
+    <legend>Drawings on your Visio template (optional)</legend>
+    {% if vf.template or vf.stencils %}
+    <label class="check"><input type="checkbox" name="racks" value="1" {{ 'checked' if vf.stencils else 'disabled' }}> Rack elevations
+      <span class="hint">{% if vf.stencils %}one page per cabinet, with your stencils{% else %}add your stencils on Settings first{% endif %}</span></label>
+    <label class="check"><input type="checkbox" name="netdia" value="1" {{ 'checked' if vf.template else 'disabled' }}> Network diagram on your template
+      <span class="hint">{% if vf.template %}fills the Core, Distro and Server Switches pages of {{ vf.template.name }}{% else %}add your template on Settings first{% endif %}</span></label>
+    {% else %}
+    <p class="hint">Add your Visio template and stencils on <a href="{{ url_for('settings') }}#visio">Settings</a> to get rack elevations and the
+       network diagram on your template.</p>
+    {% endif %}
+    <label>Low-level design <span class="hint">the LLD workbook: its Equipment sheet gives each device's cabinet (Physical Location),
+      PDU feeds and role - including devices that weren't captured</span>
+      <input type="file" name="lld" accept=".xlsx,.xlsm"></label>
+  </fieldset>
+
   <p class="hint">Understood: NCM-style captures (<code>HOST_yyyymmdd_hhmmss.cfg</code> + <code>HOST_additional_commands_..._.txt</code>
      with <code>$ show ...</code> lines) and terminal logs with <code>HOST#show ...</code> prompts.
      IOS, IOS-XE (Catalyst, Stratix) and NX-OS.</p>

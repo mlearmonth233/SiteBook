@@ -36,10 +36,14 @@ from engine.netcheck import collect_ips, run_checks, ping_available
 from engine.precheck import precheck, merge_devices
 from engine.neet_writer import write_book
 from engine.previous import read_previous    # noqa: E402
+from engine.lld import read_lld, site_title
+from engine import racks as rackdraw
+from engine import netdia
 
-VERSION = '1.7'
+VERSION = '1.8'
 DATA = os.environ.get('SITEBOOK_DATA', os.path.join(HERE, 'data'))
 RUNS = os.path.join(DATA, 'runs')
+VISIO = os.path.join(DATA, 'visio')       # your Visio template and stencils (Settings) - kept here, never in the code folder
 MAX_UPLOAD = 1024 * 1024 * 1024           # 1 GB zip
 MAX_UNZIPPED = 4 * 1024 * 1024 * 1024     # 4 GB once unpacked
 MAX_FILES = 20000
@@ -138,6 +142,17 @@ def download_visio(rid):
                      mimetype='application/vnd.ms-visio.drawing')
 
 
+@app.route('/run/<rid>/file/<kind>')
+def download_drawing(rid, kind):
+    meta = run_meta(rid)
+    if kind not in ('racks', 'netdia') or meta.get('state') != 'done' or not meta.get(kind):
+        abort(404, 'This run has no %s.' % {'racks': 'rack elevations', 'netdia': 'network diagram'}.get(kind, 'file of that kind'))
+    path = os.path.join(run_dir(rid), meta[kind])
+    if not os.path.exists(path):
+        abort(404)
+    return send_file(path, as_attachment=True, download_name=meta[kind], mimetype='application/vnd.ms-visio.drawing')
+
+
 @app.route('/login')
 @app.route('/setup')
 def old_pages():
@@ -181,7 +196,126 @@ def settings():
             json.dump(new, fh, indent=1)
         flash('Saved. New builds use these rules.', 'ok')
         return redirect(url_for('settings'))
-    return render_template('settings.html', data_dir=DATA, s=s)
+    return render_template('settings.html', data_dir=DATA, s=s, vf=visio_files())
+
+
+# ------------------------------------------------------------------------------------------- Visio template / stencils
+def visio_files() -> dict:
+    """{'template': {...} | None, 'stencils': [{...}]}: each with path, name (as uploaded), size, masters, added"""
+    try:
+        idx = json.load(open(os.path.join(VISIO, 'files.json')))
+    except (OSError, ValueError):
+        idx = {}
+    out = {'template': None, 'stencils': []}
+    t = idx.get('template')
+    if t and os.path.exists(os.path.join(VISIO, t['file'])):
+        out['template'] = dict(t, path=os.path.join(VISIO, t['file']))
+    for st in idx.get('stencils', []):
+        if os.path.exists(os.path.join(VISIO, st['file'])):
+            out['stencils'].append(dict(st, path=os.path.join(VISIO, st['file'])))
+    return out
+
+
+def _save_visio_index(vf: dict) -> None:
+    os.makedirs(VISIO, exist_ok=True)
+    _private(VISIO)
+    clean = {'template': ({k: v for k, v in vf['template'].items() if k != 'path'} if vf['template'] else None),
+             'stencils': [{k: v for k, v in x.items() if k != 'path'} for x in vf['stencils']]}
+    with open(os.path.join(VISIO, 'files.json'), 'w') as fh:
+        json.dump(clean, fh, indent=1)
+
+
+def _check_visio(path: str, kind: str) -> int:
+    """how many shapes (masters) the file has; ValueError if it isn't a Visio 2013+ drawing / stencil"""
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = set(z.namelist())
+            masters = z.read('visio/masters/masters.xml').decode('utf-8', 'replace').count('<Master ') if 'visio/masters/masters.xml' in names else 0
+    except zipfile.BadZipFile:
+        raise ValueError('That is not a Visio 2013 or later file. Open it in Visio and use Save As .%s.' % ('vsdx' if kind == 'template' else 'vssx'))
+    if 'visio/document.xml' not in names:
+        raise ValueError('That file has no Visio document in it.')
+    if kind == 'stencil' and not masters:
+        raise ValueError('That stencil has no shapes in it.')
+    return masters
+
+
+@app.route('/settings/visio', methods=['POST'])
+def settings_visio():
+    vf = visio_files()
+    os.makedirs(VISIO, exist_ok=True)
+    added = []
+    try:
+        t = request.files.get('template')
+        if t and t.filename:
+            ext = os.path.splitext(t.filename)[1].lower()
+            if ext not in ('.vsdx', '.vstx', '.vsdm', '.vstm'):
+                raise ValueError('The template must be a .vsdx or .vstx file (Visio 2013 or later).')
+            tmp = os.path.join(VISIO, 'upload.tmp')
+            t.save(tmp)
+            n = _check_visio(tmp, 'template')
+            if vf['template']:
+                try:
+                    os.remove(vf['template']['path'])
+                except OSError:
+                    pass
+            fname = 'template' + ext
+            os.replace(tmp, os.path.join(VISIO, fname))
+            vf['template'] = {'file': fname, 'name': os.path.basename(t.filename.replace('\\', '/'))[:120], 'masters': n,
+                              'size': os.path.getsize(os.path.join(VISIO, fname)), 'added': dt.datetime.now().isoformat(timespec='seconds'),
+                              'path': os.path.join(VISIO, fname)}
+            added.append(vf['template']['name'])
+        for f in request.files.getlist('stencils'):
+            if not f or not f.filename:
+                continue
+            name = os.path.basename(f.filename.replace('\\', '/'))[:120]
+            ext = os.path.splitext(name)[1].lower()
+            if ext not in ('.vssx', '.vssm'):
+                raise ValueError('%s: stencils must be .vssx or .vssm (Visio 2013 or later). Open an old .vss in Visio and Save As .vssx.' % name)
+            tmp = os.path.join(VISIO, 'upload.tmp')
+            f.save(tmp)
+            n = _check_visio(tmp, 'stencil')
+            old = next((x for x in vf['stencils'] if x['name'].lower() == name.lower()), None)
+            fname = old['file'] if old else 'stencil-%s%s' % (uuid.uuid4().hex[:8], ext)
+            os.replace(tmp, os.path.join(VISIO, fname))
+            entry = {'file': fname, 'name': name, 'masters': n, 'size': os.path.getsize(os.path.join(VISIO, fname)),
+                     'added': dt.datetime.now().isoformat(timespec='seconds'), 'path': os.path.join(VISIO, fname)}
+            vf['stencils'] = [x for x in vf['stencils'] if x is not old] + [entry]
+            added.append(name)
+    except ValueError as e:
+        try:
+            os.remove(os.path.join(VISIO, 'upload.tmp'))
+        except OSError:
+            pass
+        flash(str(e), 'error')
+        return redirect(url_for('settings') + '#visio')
+    _save_visio_index(vf)
+    flash(('Added %s.' % ', '.join(added)) if added else 'Choose a template or stencils to add.', 'ok' if added else 'error')
+    return redirect(url_for('settings') + '#visio')
+
+
+@app.route('/settings/visio/remove', methods=['POST'])
+def settings_visio_remove():
+    vf = visio_files()
+    what = request.form.get('what', '')
+    if what == 'template' and vf['template']:
+        try:
+            os.remove(vf['template']['path'])
+        except OSError:
+            pass
+        flash('Removed the template %s.' % vf['template']['name'], 'ok')
+        vf['template'] = None
+    else:
+        st = next((x for x in vf['stencils'] if x['file'] == what), None)
+        if st:
+            try:
+                os.remove(st['path'])
+            except OSError:
+                pass
+            vf['stencils'] = [x for x in vf['stencils'] if x is not st]
+            flash('Removed the stencil %s.' % st['name'], 'ok')
+    _save_visio_index(vf)
+    return redirect(url_for('settings') + '#visio')
 
 
 # ======================================================================================================= runs
@@ -259,7 +393,7 @@ def _save_upload(src, up, picked):
 @app.route('/new', methods=['GET', 'POST'])
 def new_run():
     if request.method == 'GET':
-        return render_template('new.html')
+        return render_template('new.html', vf=visio_files())
     ajax = request.headers.get('X-Requested-With') == 'SiteBook'     # the page's upload script; plain forms still work
     site = re.sub(r'[^\w .()&+-]', '', request.form.get('site', '')).strip()[:80]
     folder = request.form.get('folder', '').strip().strip('"').strip("'")
@@ -268,11 +402,15 @@ def new_run():
     prev_up = request.files.get('previous')
     want_dns = request.form.get('dns') == '1'
     want_check = ('1' in request.form.getlist('check')) if 'check' in request.form else True
+    lld_up = request.files.get('lld')
+    want_racks = request.form.get('racks') == '1'
+    want_netdia = request.form.get('netdia') == '1'
     rid = dt.datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:6]
     d = os.path.join(RUNS, rid)
     os.makedirs(d)
     meta = {'id': rid, 'site': site or 'Site', 'started': dt.datetime.now().isoformat(timespec='seconds'),
-            'state': 'queued', 'step': 'Queued', 'pct': 0, 'dns': want_dns, 'check': want_check}
+            'state': 'queued', 'step': 'Queued', 'pct': 0, 'dns': want_dns, 'check': want_check,
+            'want_racks': want_racks, 'want_netdia': want_netdia}
     try:
         if (up and up.filename) or picked:
             meta['input'], meta['source'] = _save_upload(os.path.join(d, 'captures'), up, picked)
@@ -303,6 +441,18 @@ def new_run():
         prev_up.save(pp)
         meta['previous_file'] = pp
         meta['previous_name'] = os.path.basename(prev_up.filename.replace('\\', '/'))[:120]
+    if lld_up and lld_up.filename:
+        if not lld_up.filename.lower().endswith(('.xlsx', '.xlsm')):
+            shutil.rmtree(d, ignore_errors=True)
+            msg = 'The low-level design must be an .xlsx file.'
+            if ajax:
+                return jsonify({'error': msg}), 400
+            flash(msg, 'error')
+            return redirect(url_for('new_run'))
+        lp = os.path.join(d, 'lld.xlsx')
+        lld_up.save(lp)
+        meta['lld_file'] = lp
+        meta['lld_name'] = os.path.basename(lld_up.filename.replace('\\', '/'))[:120]
     save_meta(rid, meta)
     with _lock:
         _jobs[rid] = {'state': 'queued', 'step': 'Queued', 'pct': 0}
@@ -402,6 +552,50 @@ def review_run(rid):
     return redirect(url_for('run_page', rid=rid))
 
 
+def _drawings(meta, d, fname, T, book, devices, cap, prog):
+    """rack elevations and the network diagram on your own template (Settings), when asked for"""
+    if not (meta.get('want_racks') or meta.get('want_netdia')):
+        return
+    lld = None
+    if meta.get('lld_file') and os.path.exists(meta['lld_file']):
+        try:
+            lld = read_lld(meta['lld_file'])
+            lld['file'] = meta.get('lld_name') or lld['file']
+            meta['lld_info'] = {'devices': len(lld['equipment']), 'sheet': lld['sheet']}
+        except Exception as e:
+            meta['lld_note'] = 'Could not read the low-level design: %s' % e
+    vf = visio_files()
+    title, addr = site_title(lld, meta['site'])
+    if meta.get('want_racks'):
+        if not vf['stencils']:
+            meta['racks_note'] = 'Rack elevations need your stencils - add them on Settings.'
+        else:
+            prog('Drawing the rack elevations', 96.4)
+            try:
+                res = rackdraw.plan(lld, book['snapshot']['devices'])
+                base = vf['template']['path'] if vf['template'] else vf['stencils'][0]['path']
+                rname = fname.replace(' - IT OT Sitebook ', ' Rack Elevations ')[:-5] + '.vsdx'
+                meta['racks_info'] = rackdraw.draw(res, base, [x['path'] for x in vf['stencils']], os.path.join(d, rname), title, addr,
+                                                   source=(lld or {}).get('file', ''), captured=cap)
+                meta['racks'] = rname
+            except Exception as e:
+                meta['racks_note'] = 'The rack elevations stopped: %s' % e
+                meta['racks_trace'] = traceback.format_exc()[-2000:]
+    if meta.get('want_netdia'):
+        if not vf['template']:
+            meta['netdia_note'] = 'The network diagram needs your Visio template - add it on Settings.'
+        else:
+            prog('Filling your network diagram template', 97.2)
+            try:
+                site_obj = netdia.Site(T, lld, book['snapshot']['devices'], devices)
+                nname = fname.replace(' - IT OT Sitebook ', ' Network Diagram ')[:-5] + '.vsdx'
+                meta['netdia_info'] = netdia.fill(vf['template']['path'], os.path.join(d, nname), site_obj, title=title)
+                meta['netdia'] = nname
+            except Exception as e:
+                meta['netdia_note'] = 'The network diagram stopped: %s' % e
+                meta['netdia_trace'] = traceback.format_exc()[-2000:]
+
+
 def _work(rid: str) -> None:
     meta = run_meta(rid)
     d = run_dir(rid)
@@ -485,6 +679,7 @@ def _work(rid: str) -> None:
         vname = fname.replace(' - IT OT Sitebook ', ' Topology ')[:-5] + '.vsdx'
         meta['visio_info'] = write_vsdx(T, os.path.join(d, vname), site=meta['site'], captured=cap)
         meta['visio'] = vname
+        _drawings(meta, d, fname, T, book, devices, cap, prog)
         prog('Saving the preview', 98)
         preview = {}
         for k, sh in book['sheets'].items():
@@ -503,6 +698,12 @@ def _work(rid: str) -> None:
     except Exception as e:
         meta.update(state='failed', step='Failed', pct=100, error=str(e),
                     trace=traceback.format_exc()[-3000:], finished=dt.datetime.now().isoformat(timespec='seconds'))
+    if meta.get('state') in ('done', 'failed') and meta.get('lld_file'):
+        try:
+            os.remove(meta['lld_file'])
+        except OSError:
+            pass
+        meta['lld_file'] = ''
     for key in ('input',):
         if meta.get(key, '').startswith(d):
             shutil.rmtree(meta[key], ignore_errors=True)     # uploaded captures are not kept

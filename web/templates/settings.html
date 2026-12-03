@@ -25,10 +25,41 @@
     <button class="primary" type="submit">Save rules</button>
   </form>
 </section>
+<section class="card narrow" id="visio">
+  <h2>Your Visio template and stencils</h2>
+  <p class="hint">For the rack elevations and the network diagram on your own template. Kept in the data folder on this Mac
+     (<code>{{ data_dir }}/visio</code>), never in the app's code folder. Visio 2013 or later files only (.vsdx / .vstx, .vssx / .vssm).
+     Shapes are copied from the stencils; their macros are never opened or run, and aren't copied into the drawings.</p>
+  <table class="grid">
+    <tr><th>Template</th>
+      {% if vf.template %}<td><b>{{ vf.template.name }}</b><br><span class="sub">{{ vf.template.masters }} shapes &middot; {{ (vf.template.size / 1048576)|round(1) }} MB &middot; added {{ vf.template.added|replace('T', ' ') }}</span></td>
+      <td><form method="post" action="{{ url_for('settings_visio_remove') }}" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="what" value="template"><button class="link danger" type="submit">Remove</button></form></td>
+      {% else %}<td colspan="2" class="sub">None yet - the network diagram is filled into this file's Core, Distro and Server Switches pages.</td>{% endif %}</tr>
+    {% for st in vf.stencils %}
+    <tr><th>{{ 'Stencils' if loop.first }}</th><td><b>{{ st.name }}</b><br><span class="sub">{{ st.masters }} shapes &middot; {{ (st.size / 1048576)|round(1) }} MB &middot; added {{ st.added|replace('T', ' ') }}</span></td>
+      <td><form method="post" action="{{ url_for('settings_visio_remove') }}" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="what" value="{{ st.file }}"><button class="link danger" type="submit">Remove</button></form></td></tr>
+    {% else %}
+    <tr><th>Stencils</th><td colspan="2" class="sub">None yet - the rack elevations use the rack, front-panel, cable manager, PDU and OT switch shapes from these.</td></tr>
+    {% endfor %}
+  </table>
+  <form method="post" action="{{ url_for('settings_visio') }}" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Template <span class="hint">replaces the one above</span>
+      <input type="file" name="template" accept=".vsdx,.vstx,.vsdm,.vstm"></label>
+    <label>Stencils <span class="hint">pick one or more; a stencil with the same name replaces the old copy</span>
+      <input type="file" name="stencils" accept=".vssx,.vssm" multiple></label>
+    <button class="primary" type="submit">Add</button>
+  </form>
+  <p class="hint">Shapes it looks for: <i>42u Rack Empty</i>, <i>Rack Elevation Background</i>, <i>Rack Text</i>, <i>New Cable Mgmt.1u</i>,
+     front panels such as <i>9300-48</i>, <i>9300-24</i>, <i>9500-40x</i>, <i>WLC9800</i>, <i>Nexus Front</i>, <i>Vertical PDU</i>, and the
+     OT switch shapes by PID (<i>1783-BMS20CGN</i>, <i>IE-3400-8T2S</i> ...). A device with no shape is drawn as a labelled box.</p>
+</section>
 <section class="card narrow">
   <h2>Where things are kept</h2>
-  <p>Site books, run history and these rules: <code>{{ data_dir }}</code></p>
-  <p class="hint">Uploaded captures are deleted once the site book is built; only the workbook and a preview are kept.
+  <p>Site books, drawings, run history, these rules and your Visio files: <code>{{ data_dir }}</code></p>
+  <p class="hint">Uploaded captures and low-level designs are deleted once the site book is built; only the workbook, the drawings and a preview are kept.
      Site books never include config secrets (passwords, keys, SNMP communities).</p>
 </section>
 {% endblock %}

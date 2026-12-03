@@ -2,7 +2,9 @@
 
 The full guide is GUIDE.html (open it in a browser, or click Guide in the app).
 
-Turns a folder of Cisco device captures into an IT/OT Sitebook (same layout as the NEET toolset's) and a Visio (.vsdx) topology diagram. Runs on your own computer
+Turns a folder of Cisco device captures into an IT/OT Sitebook (same layout as the NEET toolset's) and a Visio (.vsdx) topology diagram.
+With your own Visio template and stencils (added on Settings) it also draws rack elevations, one page per cabinet from the
+low-level design, and fills your network diagram template's Core, Distro and Server Switches pages. Runs on your own computer
 and you use it in your browser. There is no login: it only accepts connections from this computer.
 
 Supported captures: IOS, IOS-XE (Catalyst, Rockwell Stratix) and NX-OS. Two layouts are read:
@@ -36,6 +38,20 @@ on the command line.
 
     python3 sitebook_cli.py "/path/to/captures" --site "Site 1234 Plant"
 
+With the drawings on your own Visio files:
+
+    python3 sitebook_cli.py "/path/to/captures" --site "Site 1234 Plant" --lld "LLD.xlsx" \
+        --template "Network_Diagram_Template.vsdx" --stencil "Favorites.vssm" --stencil "OT_Switches.vssm"
+
+## Rack elevations and your template
+
+- Settings > Your Visio template and stencils: a .vsdx/.vstx template and .vssx/.vssm stencils (Visio 2013 or later).
+  They are kept in `data/visio`. Stencil macros are never opened or run, and aren't copied into the drawings.
+- Racks: the LLD's Equipment sheet gives each device's cabinet (Physical Location), PDU feeds and role. Devices are
+  auto-stacked as a draft (an RU column wins) and glued to the rack rails; DIN-rail switches go beside the rack or on OT panel pages.
+- Template: shape data on the template's slots (`_VisDM_*`, `NEET_Slot`) is filled from the captures and the LLD;
+  ports come from CDP/LLDP; unused slots are removed.
+
 ## What is in the site book
 
 Summary (checks with links), Devices, Inventory, Interfaces, Neighbours (CDP+LLDP), Links (both ends,
@@ -46,6 +62,7 @@ captured, failed or doesn't support).
 ## Data and secrets
 
 - Site books and history are kept in `data/` next to app.py (`SITEBOOK_DATA` changes this).
-- Uploaded captures are deleted once the book is built. A folder given as a path is read in place.
+- Uploaded captures and low-level designs are deleted once the book is built. A folder given as a path is read in place.
+- Your Visio template and stencils stay in `data/visio` until you remove them on Settings. Never commit them: `data/` is git-ignored.
 - The site book never copies config lines. Passwords, keys and SNMP communities are not included.
   The **captures** do contain them, so keep the capture folders in work storage only.

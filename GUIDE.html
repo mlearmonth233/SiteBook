@@ -113,6 +113,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       <li><a href="#captures">What to capture</a></li>
       <li><a href="#workbook">The workbook</a></li>
       <li><a href="#visio">The Visio diagram</a></li>
+      <li><a href="#racks">Rack elevations and your template</a></li>
       <li><a href="#dns">The DNS sheet</a></li>
       <li><a href="#checks">The checks</a></li>
       <li><a href="#how">How it works</a></li>
@@ -125,10 +126,11 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
   <main>
     <header class="doc">
       <div class="eyebrow">User guide</div>
-      <h1>Site Book: Cisco captures to an IT/OT Sitebook and a Visio diagram</h1>
+      <h1>Site Book: Cisco captures to an IT/OT Sitebook, Visio diagrams and rack elevations</h1>
       <p class="lede">Point it at a folder of device captures and it builds the IT/OT Sitebook in the same layout as the NEET toolset's:
-        the same 60 sheets, in the same order, with the same columns. It also builds a Visio topology. You get CLI check, Links, STP and Site VLANs as extras at the end.</p>
-      <div class="meta"><span>Version 1.7</span><span>Updated 2 Dec 2026</span><span>Runs on your Mac only</span></div>
+        the same 60 sheets, in the same order, with the same columns. It also builds a Visio topology, and on your own Visio template and stencils, rack elevations and your network diagram pages.
+        You get CLI check, Links, STP and Site VLANs as extras at the end.</p>
+      <div class="meta"><span>Version 1.8</span><span>Updated 3 Dec 2026</span><span>Runs on your Mac only</span></div>
     </header>
 
     <section id="what">
@@ -139,6 +141,8 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
         <li><b>An IT/OT Sitebook (.xlsx)</b> laid out like the NEET one: Index, Site Summary Report, Observations, the ISSUES sheets, INVENTORY, CONNECTIVITY,
           ROUTING &amp; ADDRESSING, the hidden working sheets, and OTHER. Then seven extra sheets: Links, STP roots, STP blocked, STP ports, Site VLANs, PoE and CLI check.</li>
         <li><b>A Visio network diagram</b> (.vsdx): every captured device and the links between them, laid out from the core down, ready to tidy in Visio.</li>
+        <li><b>Rack elevations</b> (.vsdx) drawn with your own stencils on your title block: one page per cabinet from the low-level design, devices stacked as a draft and glued to the rails.</li>
+        <li><b>Your network diagram template, filled in</b> (.vsdx): the Core, Distro and Server Switches pages with hostnames, cabinets, IPs, stack units and uplink ports.</li>
         <li><b>A results page</b> in the browser showing the checks, platforms and models, and any commands that failed to capture. Every sheet can be previewed and filtered there.</li>
         <li><b>A history</b> of the site books you've built, to download again or delete.</li>
       </ul>
@@ -169,7 +173,8 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       </table></div>
 
       <h3>Without the browser</h3>
-      <p>The same engine runs from Terminal. It writes the workbook and the Visio diagram (add <code>--no-visio</code> to skip the diagram) and prints the checks:</p>
+      <p>The same engine runs from Terminal. It writes the workbook and the Visio diagram (add <code>--no-visio</code> to skip the diagram) and prints the checks.
+        <code>--lld</code>, <code>--template</code> and <code>--stencil</code> add the rack elevations and your template diagram (see <a href="#racks">Rack elevations</a>):</p>
       <pre><span class="p">$ </span>python3 sitebook_cli.py "/path/to/captures" --site "Site 1234 Plant" --previous "last sitebook.xlsx" --dns
 <span class="c">Visio diagram -> Site 1234 Plant Topology 20261202 1652.vsdx  (112 devices, 152 links)
 112 devices -> Site 1234 Plant - IT OT Sitebook 20261202 1652.xlsx  (16 s)
@@ -222,6 +227,9 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
             <li>carry forward the columns engineers fill in on <i>Devices and Serials</i>: Location, Asset Tag, Site Provided Location, Rack El Picture, New Hostname / Location / IP / PID, MOP, MOP Type, MOP Cut, Patched To, Rack, RU, Rack Depth, power supplies, socket type, available ports and DLR</li>
           </ul>
           Leave it out and the last build with the same site name is used instead.</div></li>
+        <li><div><b>Optional: drawings on your Visio template</b>Once your template and stencils are on Settings, tick <b>Rack elevations</b> and/or
+          <b>Network diagram on your template</b>, and add the <b>low-level design</b> workbook for cabinets, PDU feeds and roles
+          (see <a href="#racks">Rack elevations and your template</a>).</div></li>
         <li><div><b>Click Build the site book and watch the progress</b>The bar shows the percentage, what it's working on, the time left and the time elapsed. For example:
           <ul>
             <li>"Interfaces (SITE-SW01)"</li>
@@ -238,10 +246,11 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
             <li>A preview of every sheet. The filter box searches all columns. The preview shows up to 500 rows; the workbook has them all.</li>
           </ul></div></li>
         <li><div><b>Download the site book and the diagram</b><b>Download site book</b> gives the .xlsx. Every data sheet is an Excel table, so you can use the filter arrows, sort, or add columns.
-          <b>Download Visio diagram</b> gives the topology as a .vsdx (see <a href="#visio">The Visio diagram</a>). Both are made in the same build.</div></li>
+          <b>Download Visio diagram</b> gives the topology as a .vsdx (see <a href="#visio">The Visio diagram</a>).
+          <b>Download rack elevations</b> and <b>Download network diagram</b> appear when you asked for them. All are made in the same build.</div></li>
       </ol>
       <p><b>History</b> lists every run, with how many checks were flagged. Download the Excel or Visio file again, or delete a run.
-        <b>Settings</b> holds the site rules (next) and shows where your site books are stored.</p>
+        <b>Settings</b> holds the site rules (next), your Visio template and stencils, and shows where your site books are stored.</p>
       <h3>Site rules (Settings)</h3>
       <div class="tbl"><table>
         <thead><tr><th>Rule</th><th>Default</th><th>Used for</th></tr></thead>
@@ -377,8 +386,68 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       <div class="note">It only shows devices in the capture set. Neighbours that weren't captured (APs, phones, PLCs) are on the Neighbours sheet but not in the diagram.</div>
     </section>
 
+    <section id="racks">
+      <h2><span class="n">07</span> Rack elevations and your template</h2>
+      <p>Two more drawings, made with <b>your own</b> Visio files, so they look like the rest of your documentation:</p>
+      <ul>
+        <li><b>Rack elevations</b>: one 11 x 17 page per cabinet, on your <i>Rack Elevation Background</i> (title block filled with the site and address),
+          with your rack, front-panel, cable manager and PDU shapes.</li>
+        <li><b>Network diagram</b>: your template's Core, Distro and Server Switches pages, filled in. The NGFW page is left as it is.</li>
+      </ul>
+      <h3>Once: add your template and stencils (Settings)</h3>
+      <p>Settings > <i>Your Visio template and stencils</i>: add the template (.vsdx or .vstx) and the stencils (.vssx or .vssm). They're kept in
+        <code>data/visio</code> on your Mac and used for every build until you replace or remove them. Only Visio 2013 or later files work; open an old .vss in Visio and
+        Save As .vssx first. Shapes are copied out of the stencils as they are. Their macros are never opened or run, and aren't copied into the drawings.</p>
+      <h3>Each build</h3>
+      <p>On New site book, under <i>Drawings on your Visio template</i>, tick <b>Rack elevations</b> and/or <b>Network diagram on your template</b>, and add the
+        <b>low-level design</b> workbook if you have one. The run page then has a download button for each.
+        From Terminal: <code>--lld</code>, <code>--template</code> and <code>--stencil</code> (once per stencil):</p>
+      <pre><span class="p">$ </span>python3 sitebook_cli.py "/path/to/captures" --site "Site 1234" --lld "LLD.xlsx" \
+    --template "Network_Diagram_Template.vsdx" --stencil "Favorites.vssm" --stencil "OT_Switches.vssm"
+<span class="c">Rack elevations -> Site 1234 Rack Elevations.vsdx  (67 cabinets, 52 OT panels, 73 pages; 173 not placed)
+Network diagram -> Site 1234 Network Diagram.vsdx  (Core, Distro 1, ... Server Switches)</span></pre>
+      <h3>The low-level design</h3>
+      <p>The LLD's <b>Equipment</b> sheet is read by its header row (Hostname, Platform, Role, Physical Location, IP, PDU A/B/C, Power Supply ...).
+        Section title rows (<i>MDF 1</i>, <i>IDF-B 1</i>) are kept as the cabinet's section; <i>Totals</i>, <i>No PDU Info</i> and the repeated headers are skipped,
+        and reading stops at the summary tables. Stack members are the rows named <code>HOST-2</code>, <code>HOST-3</code> and so on.
+        From <b>Site Information</b> it reads only the company, site code, site name and address, for the title block, and never the contacts.
+        Without an LLD, a device's cabinet comes from the site book's Rack or Location columns (carried from your previous site book).</p>
+      <h3>How a rack is drawn</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>What</th><th>Where it comes from</th></tr></thead>
+        <tbody>
+          <tr><td>One page per cabinet</td><td>Each Physical Location in the LLD that has rack-mounted equipment. The page is named after the cabinet, so the title shows <i>MDF-1 Rack 5 Layout</i>.</td></tr>
+          <tr><td>Position (RU)</td><td>An RU column, in the LLD or the site book's RU column, wins. Otherwise it's a <b>draft</b>, auto-stacked from RU40 down (RU41-42 left free for patch panels):
+            routers, firewalls, core, distribution, WLCs, consoles, then switch stacks in member order with a 1U cable manager under each stack. UPS and PDUs go at the bottom, from RU1 up.
+            The page says it's a draft; check positions on site.</td></tr>
+          <tr><td>The shapes</td><td>Front panels by PID: <i>9300-48</i>, <i>9300-24</i>, <i>9300-24S</i>, <i>9500-40x</i>, <i>9500 9k 48YC</i>, <i>Nexus Front</i>, <i>WLC9800</i>, <i>9606R</i>,
+            <i>Meraki OOB</i>, <i>Vertical PDU</i> (AP7921). Anything else (FortiGate, VEP-4600 ...) is a labelled box of the right height.</td></tr>
+          <tr><td>Glued to the rails</td><td>Devices are glued to the rack's rail points: move the rack and they come with it. Drag one away and it unglues, and Visio snaps it to another RU.</td></tr>
+          <tr><td>Beside each device</td><td>Hostname, PID and management IP. Each stack has a bracket with <i>2 x C9300-24UX, 4 x C9300-48U</i> and its IP.
+            Shape data on every device holds role, serial, software, PDU A/B/C, power, project, cabinet, RU and whether it was captured.</td></tr>
+          <tr><td>Cabinet box</td><td>The device count by type, power supply total and PDU feeds from the LLD, which devices weren't captured, and any PID where the LLD and the capture disagree.</td></tr>
+          <tr><td>DIN-rail switches</td><td>Stratix and IE switches are drawn beside the rack with your OT stencil's shapes. Cabinets with only DIN-rail switches (OT panels) go 12 to a page on <i>OT panels</i>.</td></tr>
+          <tr><td>No cabinet</td><td>Devices with no Physical Location are listed on the last page, <i>Not placed</i>.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>How the template is filled</h3>
+      <p>Your template's shapes carry shape data (<code>_VisDM_Hostname</code>, <code>_VisDM_Physical_Location</code>, <code>_VisDM_IP</code>, <code>_VisDM_Unit_1..7</code>,
+        the uplink Local/Remote/Type values) and slot names (<code>C.CORE.A</code>, <code>D.ROW.01</code> ...). Site Book sets that shape data, so every field that shows it updates,
+        writes port names into the yellow port labels, and removes the slots a site doesn't use.</p>
+      <ul>
+        <li><b>Roles</b> come from the LLD's Role column, else the hostname (SWC core, SWD distribution, SWS server, SWA access, RTR, WLC, FWL), else the topology:
+          a switch with six or more switch neighbours is treated as distribution.</li>
+        <li><b>Core</b>: core A and B are the two chassis of a StackWise Virtual pair (or two cores), then the routers, WLCs, up to four distribution chassis and the firewalls,
+          with the ports between them from CDP/LLDP. WAN details stay as <i>FILL IN</i>.</li>
+        <li><b>Distro</b>: one page per distribution switch (or pair), up to 14 access stacks each, with both uplinks: Local is the distribution port, Remote the access port,
+          and Trunk or Access. AP models behind each stack come from the WLC capture.</li>
+        <li><b>Server Switches</b>: the server switches and their uplinks to the switches above them.</li>
+      </ul>
+      <div class="note">Ports and links only come from captures. A device that's only in the LLD gets its hostname, cabinet, IP and units, but blank port labels.</div>
+    </section>
+
     <section id="dns">
-      <h2><span class="n">07</span> The DNS sheet</h2>
+      <h2><span class="n">08</span> The DNS sheet</h2>
       <p>Optional (tick it on New site book, or <code>--dns</code> on the command line). For every IPv4 address in the book, it records:</p>
       <ul>
         <li>the reverse DNS name</li>
@@ -411,7 +480,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
     </section>
 
     <section id="checks">
-      <h2><span class="n">08</span> The checks</h2>
+      <h2><span class="n">09</span> The checks</h2>
       <p>A flagged check isn't necessarily a fault. It's something to confirm is intended. The checks appear on the results page and in <i>NEET Final Checks</i>
         (with an OK / WARN / INFO line for every sheet), and each points to the sheet that lists the rows.</p>
       <div class="tbl"><table>
@@ -434,7 +503,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
     </section>
 
     <section id="how">
-      <h2><span class="n">09</span> How it works</h2>
+      <h2><span class="n">10</span> How it works</h2>
       <div class="flow" role="list">
         <div role="listitem"><b>Read</b><span>Finds capture files, pairs config and command files by host, and splits the output into one block per command.</span><small>engine/capture.py</small></div>
         <div role="listitem"><b>Identify</b><span>Works out the platform from <code>show version</code> (IOS, IOS-XE or NX-OS) and gives each command a status: ok, not supported, failed and so on.</span><small>engine/capture.py</small></div>
@@ -471,6 +540,11 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
           <tr><td>engine/netcheck.py</td><td>The DNS sheet: collects the site's IPs, locates each one's switch port, reverse/forward DNS and 2 pings, in parallel</td></tr>
           <tr><td>engine/previous.py</td><td>Reads a previous site book for change tracking and carried-forward columns</td></tr>
           <tr><td>engine/visio.py</td><td>The Visio diagram: layout and the .vsdx file. A .vsdx is a zip of XML parts, written directly, with no Visio or extra library needed.</td></tr>
+          <tr><td>engine/vsdx.py</td><td>Works with your own Visio files: copies shapes (masters) out of stencils with their images and styles, drops them as real instances,
+            glues them to connection points, and fills a template's own pages (shape data, fields, text, removing unused parts)</td></tr>
+          <tr><td>engine/racks.py</td><td>Rack elevations: cabinets, the auto-stack, front panels by PID, labels, the cabinet box, OT panels and the not-placed list</td></tr>
+          <tr><td>engine/netdia.py</td><td>Fills the network diagram template: roles, stacks and StackWise Virtual pairs, links, and the Core, Distro and Server Switches slots</td></tr>
+          <tr><td>engine/lld.py</td><td>Reads the low-level design: the Equipment sheet and the site name and address</td></tr>
           <tr><td>web/templates, web/static</td><td>The pages, style and script (no internet needed)</td></tr>
           <tr><td>GUIDE.html</td><td>This guide (also under Guide in the app)</td></tr>
         </tbody>
@@ -478,7 +552,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
     </section>
 
     <section id="data">
-      <h2><span class="n">10</span> Data and security</h2>
+      <h2><span class="n">11</span> Data and security</h2>
       <ul>
         <li><b>Only your Mac can reach it.</b> The app listens on 127.0.0.1, so nothing else on the network can connect. There's no login for that reason.
           It also refuses requests addressed to any other host name, and form posts without its own token, so a web page you visit can't use it.</li>
@@ -490,6 +564,8 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
           </ul>
           Passwords, enable secrets, keys, SNMP communities, users, TACACS/RADIUS keys and certificates are never read or written.</li>
         <li><b>A previous site book you upload</b> is read for four sheets (Devices and Serials, CDP Info, the capture lists, the run time) and then deleted.</li>
+        <li><b>A low-level design you upload</b> is read for its Equipment sheet and the site name and address, and deleted once the build finishes. Contacts are never read.</li>
+        <li><b>Your Visio template and stencils</b> stay in <code>data/visio</code> until you remove them on Settings. Stencil macros are never run or copied.</li>
         <li><b>The captures do contain secrets.</b> Keep capture folders in work storage (your work OneDrive), not personal cloud or email.</li>
         <li><b>Uploads are deleted</b> as soon as the site book is built. A path on your Mac is read in place and not copied.</li>
         <li><b>The DNS sheet is the only part that touches the network</b>, and only when you tick it: DNS lookups through your Mac's resolver and ICMP pings to the site's own addresses.</li>
@@ -500,7 +576,7 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
     </section>
 
     <section id="trouble">
-      <h2><span class="n">11</span> Troubleshooting</h2>
+      <h2><span class="n">12</span> Troubleshooting</h2>
       <div class="tbl"><table>
         <thead><tr><th>You see</th><th>Try</th></tr></thead>
         <tbody>
@@ -519,14 +595,23 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
           <tr><td>DNS sheet only has a note</td><td>The tickbox wasn't ticked, or <code>ping</code> wasn't found on this computer.</td></tr>
           <tr><td>No Visio button on a run</td><td>The run is from before 1.2. Build it again.</td></tr>
           <tr><td>Visio diagram is crowded</td><td>Normal for a big site with redundant links. Drag boxes to tidy it; the lines follow. Or select a branch and use Arrange > Position.</td></tr>
+          <tr><td>No rack elevations or network diagram button</td><td>The tickboxes weren't ticked, or Settings has no stencils (rack elevations) or template (network diagram).
+            The run page's <i>Drawings</i> list says which, and why if one stopped.</td></tr>
+          <tr><td>A device is a plain box in the rack</td><td>Your stencils have no front panel for its PID. The run page lists those PIDs. Add a shape named after the PID to a stencil, or swap the box in Visio.</td></tr>
+          <tr><td>A rack has "don't fit" in its cabinet box</td><td>The auto-stack ran out of the 42U. Fill the RU column for that cabinet, or move devices in Visio.</td></tr>
+          <tr><td>Template ports are blank</td><td>Ports come from CDP/LLDP in the captures. Devices only in the LLD have no links to draw.</td></tr>
           <tr><td>The page says it lost contact</td><td>The Terminal window was closed or the Mac slept. Start it again; finished runs are still in History.</td></tr>
         </tbody>
       </table></div>
     </section>
 
     <section id="changes">
-      <h2><span class="n">12</span> What's changed</h2>
+      <h2><span class="n">13</span> What's changed</h2>
       <ul class="changes">
+        <li><span class="v">1.8</span> &middot; 3 Dec 2026 &middot; <b>Rack elevations</b> and <b>your network diagram template</b>, made with your own Visio template and stencils
+          (add them on Settings). Racks: one page per cabinet from the low-level design, auto-stacked as a draft (an RU column wins), devices glued to the rails, OT panels and a not-placed list.
+          Template: the Core, Distro and Server Switches pages filled from the captures and the LLD. New on New site book: the low-level design upload.
+          Command line: <code>--lld</code>, <code>--template</code>, <code>--stencil</code>.</li>
         <li><span class="v">1.7</span> &middot; 2 Dec 2026 &middot; The capture check ignores hosts/servers, WAPs and phones, plus an ignore list on Settings. Fixed: a Nexus advertising "phone" capability was treated as a phone.</li>
         <li><span class="v">1.6</span> &middot; 2 Dec 2026 &middot; <b>WLC captures</b> (9800 and AireOS): AP Info, AP report, WLC Neighbours and the WLC HA block are filled, plus extra AP columns
           (tags, primary/secondary/tertiary controller, AP uplink, clients). WLCs count as WLCs in the Site Summary and the capture check. APs are on the DNS sheet.
@@ -546,6 +631,6 @@ footer { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top
       </ul>
     </section>
 
-    <footer>Site Book 1.7 &middot; your own tool, written fresh in Python</footer>
+    <footer>Site Book 1.8 &middot; your own tool, written fresh in Python</footer>
   </main>
 </div>

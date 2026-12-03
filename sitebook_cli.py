@@ -9,6 +9,9 @@ from engine.netcheck import collect_ips, run_checks, ping_available
 from engine.precheck import precheck
 from engine.neet_writer import write_book
 from engine.previous import read_previous
+from engine.lld import read_lld, site_title
+from engine import racks as rackdraw
+from engine import netdia
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
@@ -21,6 +24,11 @@ def main():
     ap.add_argument('--no-check', action='store_true', help='skip the capture check')
     ap.add_argument('--dns', action='store_true', help='DNS lookup and 2 x ping for every IP (needs the site network)')
     ap.add_argument('--settings', help='a settings.json (management VLAN, parking VLAN, IT hostname pattern, EoL PIDs)')
+    ap.add_argument('--lld', help='a low-level design workbook (.xlsx): cabinets, PDU feeds and roles for the drawings')
+    ap.add_argument('--template', help='your Visio template (.vsdx/.vstx): its Core, Distro and Server Switches pages get filled')
+    ap.add_argument('--stencil', action='append', default=[], help='a Visio stencil (.vssx/.vssm) for the rack elevations (repeat for more)')
+    ap.add_argument('--no-racks', action='store_true', help="don't draw rack elevations even with --stencil")
+    ap.add_argument('--no-netdia', action='store_true', help="don't fill the template even with --template")
     a = ap.parse_args()
     if not os.path.isdir(a.folder):
         sys.exit('Not a folder: %s' % a.folder)
@@ -80,6 +88,24 @@ def main():
         vout = os.path.splitext(out)[0].replace(' - IT OT Sitebook', ' Topology') + ('' if ' - IT OT Sitebook' in out else ' Topology') + '.vsdx'
         info = write_vsdx(T, vout, site=site, captured=cap)
         print('Visio diagram -> %s  (%d devices, %d links)' % (vout, info['devices'], info['links']))
+    lld = read_lld(a.lld) if a.lld else None
+    if lld:
+        print('Low-level design: %d devices on %s' % (len(lld['equipment']), lld['sheet']))
+    title, addr = site_title(lld, site)
+    stem = os.path.splitext(out)[0]
+    if a.stencil and not a.no_racks:
+        res = rackdraw.plan(lld, book['snapshot']['devices'])
+        rout = stem.replace(' - IT OT Sitebook', ' Rack Elevations') + ('' if ' - IT OT Sitebook' in out else ' Rack Elevations') + '.vsdx'
+        r = rackdraw.draw(res, a.template or a.stencil[0], a.stencil, rout, title, addr, source=(lld or {}).get('file', ''), captured=cap)
+        print('Rack elevations -> %s  (%d cabinets, %d OT panels, %d pages; %d not placed)' % (rout, r['racks'], r['panels'], r['pages'], r['unplaced']))
+        if r['missing_shapes']:
+            print('  no shape for: %s (drawn as labelled boxes)' % ', '.join(r['missing_shapes']))
+    if a.template and not a.no_netdia:
+        nout = stem.replace(' - IT OT Sitebook', ' Network Diagram') + ('' if ' - IT OT Sitebook' in out else ' Network Diagram') + '.vsdx'
+        n = netdia.fill(a.template, nout, netdia.Site(T, lld, book['snapshot']['devices'], devices), title=title)
+        print('Network diagram -> %s  (%s)' % (nout, ', '.join(n['pages'])))
+        for note in n['notes']:
+            print('  ' + note)
     print('%d devices -> %s  (%.1f s)' % (len(devices), out, time.time() - t0))
     for check, n, sheet in T['_issues'].rows:
         if n and check != 'Devices captured':

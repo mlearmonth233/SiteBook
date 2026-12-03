@@ -11,6 +11,8 @@
     <a class="button primary big" href="{{ url_for('download', rid=run.id) }}">Download site book</a>
     {% if run.visio %}<a class="button big" href="{{ url_for('download_visio', rid=run.id) }}" title="{{ run.visio_info.devices }} devices, {{ run.visio_info.links }} links">Download Visio diagram</a>
     {% else %}<span class="sub">No Visio diagram: this run is from before 1.2. Build it again to get one.</span>{% endif %}
+    {% if run.racks %}<a class="button big" href="{{ url_for('download_drawing', rid=run.id, kind='racks') }}">Download rack elevations</a>{% endif %}
+    {% if run.netdia %}<a class="button big" href="{{ url_for('download_drawing', rid=run.id, kind='netdia') }}">Download network diagram</a>{% endif %}
   </div>
   {% endif %}
 </div>
@@ -115,6 +117,23 @@
     <ul class="tight">{% for h, cmds in run.cli_problems %}<li><b>{{ h }}</b>: {{ cmds }}</li>{% endfor %}</ul>
     {% endif %}
     {% if run.previous %}<h3>Change tracking</h3><p class="sub">{{ run.previous }}</p>{% endif %}
+    {% if run.racks_info or run.netdia_info or run.racks_note or run.netdia_note or run.lld_note %}
+    <h3>Drawings</h3>
+    <ul class="tight">
+      {% if run.lld_info %}<li>Low-level design {{ run.lld_name }}: {{ run.lld_info.devices }} devices on {{ run.lld_info.sheet }}</li>{% endif %}
+      {% if run.lld_note %}<li class="warn-ink">{{ run.lld_note }}</li>{% endif %}
+      {% if run.racks_info %}{% set r = run.racks_info %}
+      <li>Rack elevations: {{ r.racks }} cabinet{{ 's' if r.racks != 1 }}{% if r.panels %}, {{ r.panels }} OT panel{{ 's' if r.panels != 1 }}{% endif %},
+        {{ r.pages }} page{{ 's' if r.pages != 1 }}. {{ r.auto }} devices auto-stacked{% if r.fixed %}, {{ r.fixed }} from an RU column{% endif %}{% if r.overflow %},
+        <b class="warn-ink">{{ r.overflow }} don't fit</b>{% endif %}{% if r.unplaced %}; {{ r.unplaced }} with no cabinet (listed on the last page){% endif %}.
+        {% if r.missing_shapes %}<br><span class="sub">No shape in your stencils for: {{ r.missing_shapes|join(', ') }} (drawn as labelled boxes).</span>{% endif %}</li>{% endif %}
+      {% if run.racks_note %}<li class="warn-ink">{{ run.racks_note }}</li>{% endif %}
+      {% if run.netdia_info %}{% set n = run.netdia_info %}
+      <li>Network diagram: {{ n.pages|join(', ') }}{% if n.filled %} - {% for k, v in n.filled.items() %}{{ v }} {{ k|lower }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}.
+        {% for note in n.notes %}<br><span class="sub">{{ note }}</span>{% endfor %}</li>{% endif %}
+      {% if run.netdia_note %}<li class="warn-ink">{{ run.netdia_note }}</li>{% endif %}
+    </ul>
+    {% endif %}
     {% if run.notes %}
     <h3>Files not read</h3>
     <ul class="tight">{% for n in run.notes %}<li>{{ n }}</li>{% endfor %}</ul>

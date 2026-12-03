@@ -7,6 +7,13 @@ captures/
 *.xlsx
 *.xlsm
 *.vsdx
+*.vsdm
+*.vstx
+*.vstm
+*.vssx
+*.vssm
+*.vss
+*.vsd
 *.zip
 # python
 __pycache__/
